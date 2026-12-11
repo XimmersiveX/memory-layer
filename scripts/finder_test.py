@@ -4,7 +4,7 @@ Fake transcripts and moments in a throwaway data folder (data/finder-test), so r
 Checks: only real resumed pairs are proposed, the moment that covers the whole conversation is kept,
 wrap-up moments are found through their code session, the limit holds, a second run adds nothing, a
 rejected one never comes back, and the finder changes nothing outside the review queue.
-Needs Ollama (embedding model only). Run: .venv\\Scripts\\python.exe scripts\\finder_test.py
+Needs Ollama (embedding model only). Run: ~/.local/share/memory-layer/venv/bin/python scripts/finder_test.py
 """
 
 import json

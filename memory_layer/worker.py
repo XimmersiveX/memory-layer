@@ -39,7 +39,7 @@ def sweep_notes() -> None:
 
 # Ingest's lines for what it processed, kept for the journal (an indented line belongs to the one above it).
 # WAIT is left out on purpose: a session that is still going would print it every 10 minutes.
-SHOWN = ("NEW", "NEXT", "TAIL", "REDO", "MORE", "FAIL", "GAVE UP", "STOP", "     ")
+SHOWN = ("NEW", "NEXT", "TAIL", "FAIL", "GAVE UP", "STOP", "     ")
 
 
 def shown(text: str) -> list[str]:

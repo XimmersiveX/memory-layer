@@ -12,7 +12,7 @@
      push and wake hooks get the service's answers and the wake is kept; with the service stopped the wake
      hook shows that kept copy, marked old, the others print nothing, and no data root is ever made.
 Uses a throwaway data folder (data/service-test). Needs Ollama (embeddings); no Claude calls.
-Run: .venv\\Scripts\\python.exe scripts\\service_test.py
+Run: ~/.local/share/memory-layer/venv/bin/python scripts/service_test.py
 """
 
 import asyncio

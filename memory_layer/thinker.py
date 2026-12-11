@@ -10,8 +10,8 @@ How the Claude call is isolated (so a night run doesn't feed back into memory):
   --setting-sources ""     no user/project settings, so the archive hook doesn't fire
   --no-session-persistence no transcript written, so ingest never sees its own calls
   --system-prompt          replaces Claude Code's default system prompt
-  cwd = data/thinker       an empty folder, so no CLAUDE.md is read
-Every call is logged to data/thinker_calls.jsonl (time, backend, model, tokens, seconds).
+  cwd = system/thinker      an empty folder, so no CLAUDE.md is read
+Every call is logged to system/thinker_calls.jsonl (time, backend, model, tokens, seconds).
 """
 
 import json

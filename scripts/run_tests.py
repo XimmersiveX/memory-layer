@@ -4,7 +4,6 @@ Needs Ollama (the embedding model) for most of them.
 
 Run with the project's Python:
   Linux:   ~/.local/share/memory-layer/venv/bin/python scripts/run_tests.py
-  Windows: .venv\\Scripts\\python.exe scripts\\run_tests.py
 Add -v to see each test's full output.
 """
 

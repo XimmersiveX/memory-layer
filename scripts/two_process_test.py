@@ -3,7 +3,7 @@
 Each Code session's server, the hooks and ingest are separate processes on data/memory.db.
 (With Chroma this used to fail with "Error finding id"; SQLite in WAL mode
 handles it.) Uses a throwaway data folder (data/two-process-test).
-Run: .venv\\Scripts\\python.exe scripts\\two_process_test.py
+Run: ~/.local/share/memory-layer/venv/bin/python scripts/two_process_test.py
 """
 
 import asyncio

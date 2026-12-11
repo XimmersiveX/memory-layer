@@ -1,7 +1,7 @@
 """Store test: add facts and a moment, search them, check supersede and linking.
 
 Uses a throwaway data folder (data/smoke-test), so real memory is untouched.
-Needs Ollama (embedding model only). Run: .venv\\Scripts\\python.exe scripts\\smoke_test.py
+Needs Ollama (embedding model only). Run: ~/.local/share/memory-layer/venv/bin/python scripts/smoke_test.py
 """
 
 import json

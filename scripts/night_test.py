@@ -3,7 +3,7 @@ lands in the wake note, a failed step doesn't stop the later ones, and two runs 
 
 Ingest, Ollama and repeats are stand-ins (no Claude calls); the finder is the real one over an empty
 archive. Uses a throwaway data folder (data/night-test), so real memory is untouched.
-Needs Ollama (embedding model only). Run: .venv\\Scripts\\python.exe scripts\\night_test.py
+Needs Ollama (embedding model only). Run: ~/.local/share/memory-layer/venv/bin/python scripts/night_test.py
 """
 
 import json

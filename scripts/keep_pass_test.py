@@ -1,7 +1,7 @@
 """Keep pass test: the checks on facts the summary call wrote, the proposal, an
 approval saving them, and ingest proposing once per part read. No Claude calls: the facts are given.
 Uses a throwaway data folder (data/keep-pass-test), so real memory is untouched.
-Needs Ollama (embedding model only). Run: .venv\\Scripts\\python.exe scripts\\keep_pass_test.py
+Needs Ollama (embedding model only). Run: ~/.local/share/memory-layer/venv/bin/python scripts/keep_pass_test.py
 """
 
 import json

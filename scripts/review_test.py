@@ -3,7 +3,7 @@
 The step's done condition: proposing changes nothing else in the store (every other table is the same
 before and after), and an approval applies exactly the action the proposal carries.
 Uses a throwaway data folder (data/review-test), so real memory is untouched.
-Needs Ollama (embedding model only). Run: .venv\\Scripts\\python.exe scripts\\review_test.py
+Needs Ollama (embedding model only). Run: ~/.local/share/memory-layer/venv/bin/python scripts/review_test.py
 """
 
 import json

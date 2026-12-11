@@ -14,7 +14,7 @@ Part B, the search paths (needs Ollama for embeddings):
   - the shadow push picks hits above its cutoff, logs no uses, and skips repeats within a session
 
 Uses a throwaway data folder (data/strength-test), so real memory is untouched.
-Run: .venv\\Scripts\\python.exe scripts\\strength_test.py
+Run: ~/.local/share/memory-layer/venv/bin/python scripts/strength_test.py
 """
 
 import json

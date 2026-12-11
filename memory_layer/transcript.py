@@ -7,7 +7,7 @@ both give the same dialogue. Keeps: what the user typed and the text Claude wrot
 service's copy but are not part of the dialogue.
 
 Run as a script to export a readable Markdown copy:
-  .venv\\Scripts\\python.exe -m memory_layer.transcript <file.jsonl> [out.md]
+  ~/.local/share/memory-layer/venv/bin/python -m memory_layer.transcript <file.jsonl> [out.md]
 """
 
 import json

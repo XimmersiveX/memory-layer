@@ -36,9 +36,9 @@ One ingest at a time (night.INGEST_LOCK): the day worker (memory_layer/worker.py
 one is going; the night's waits.
 
 Safe to re-run. Run:
-  .venv\\Scripts\\python.exe -m memory_layer.ingest            # process what's new
-  .venv\\Scripts\\python.exe -m memory_layer.ingest --dry-run  # show what would be processed
-  .venv\\Scripts\\python.exe -m memory_layer.ingest --only <session-id-prefix>
+  ~/.local/share/memory-layer/venv/bin/python -m memory_layer.ingest            # process what's new
+  ~/.local/share/memory-layer/venv/bin/python -m memory_layer.ingest --dry-run  # show what would be processed
+  ~/.local/share/memory-layer/venv/bin/python -m memory_layer.ingest --only <session-id-prefix>
 """
 
 import argparse

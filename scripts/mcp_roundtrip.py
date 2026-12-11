@@ -1,7 +1,7 @@
 """Start the MCP server over stdio and call every tool: remember, recall, wrap_up, moments, threads, review.
 
 Uses a throwaway data folder (data/mcp-test) so real memory is untouched.
-Run: .venv\\Scripts\\python.exe scripts\\mcp_roundtrip.py
+Run: ~/.local/share/memory-layer/venv/bin/python scripts/mcp_roundtrip.py
 """
 
 import asyncio

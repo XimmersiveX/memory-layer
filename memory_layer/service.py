@@ -46,8 +46,8 @@ log = logging.getLogger("memory-service")
 
 
 def token() -> str:
-    """The service's token, made once, readable by this user only. A new one must also go into Claude
-    Code's entry in ~/.claude.json (docs/daily-use.md), or every tool call is refused."""
+    """The service's token, made once, readable by this user only. A new one must also go into each client's
+    copy of it, the plugin's `token` setting for Claude Code (docs/plugin.md), or every call is refused."""
     if not SERVICE_TOKEN_FILE.exists():
         fd = os.open(SERVICE_TOKEN_FILE, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
         with os.fdopen(fd, "w", encoding="utf-8") as f:

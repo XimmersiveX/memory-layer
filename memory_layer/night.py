@@ -14,7 +14,7 @@
   Every change in 2-3c is applied at once, logged and undoable from `review` (docs/changes.md); nothing
   waits for the user or a second call.
   4. The morning note: system/night.json, which the wake note shows as one line ("Last night: ..."), and
-     a line in data/night_runs.jsonl.
+     a line in system/night_runs.jsonl.
 
 Once a night on whichever system is up: both systems share this folder, and a run that finished today
 is not repeated (--force runs anyway). A night that was missed is caught up the next night it runs,

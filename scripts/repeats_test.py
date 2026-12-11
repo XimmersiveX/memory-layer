@@ -8,7 +8,7 @@
      approving links them; a rejected one isn't proposed again.
   3. The night run passes the last check's time and records the new one; a failed step keeps the old.
 Uses a throwaway data folder (data/repeats-test), so real memory is untouched. Needs Ollama (embeddings).
-Run: .venv\\Scripts\\python.exe scripts\\repeats_test.py
+Run: ~/.local/share/memory-layer/venv/bin/python scripts/repeats_test.py
 """
 
 import json

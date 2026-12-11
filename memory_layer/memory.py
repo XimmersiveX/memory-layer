@@ -111,7 +111,7 @@ CREATE TABLE IF NOT EXISTS review (
 );
 
 -- Every change made without the user (docs/changes.md): one row per change applied or
--- rejected, with how to take it back. A table in each store, so undo travels with a restore of that space
+-- rejected, with how to take it back. In the memory store only, beside the memories it changes
 -- (docs/spaces-split.md). Nothing here is deleted; an undone change keeps its row.
 CREATE TABLE IF NOT EXISTS changes (
     id        TEXT PRIMARY KEY,
@@ -1778,15 +1778,15 @@ def night_line(rec) -> str:
     if rec.get("ingest_failed"):
         text += f"; {rec['ingest_failed']} session(s) failed, tried again next night (system/night.json)"
     if rec.get("ingest_gave_up"):
-        text += f"; gave up on {rec['ingest_gave_up']} session(s) that kept failing (data/night.json)"
+        text += f"; gave up on {rec['ingest_gave_up']} session(s) that kept failing (system/night.json)"
     failed = [k for k, v in (rec.get("steps") or {}).items() if isinstance(v, str) and v.startswith("failed")]
     if failed:
-        text += f"; failed: {', '.join(failed)} (data/night.json)"
+        text += f"; failed: {', '.join(failed)} (system/night.json)"
     return f"**Last night ({when}):** {text}."
 
 
 def last_night() -> dict:
-    """The last night run's record (data/night.json), or {} if there is none yet."""
+    """The last night run's record (system/night.json), or {} if there is none yet."""
     try:
         return json.loads(NIGHT_PATH.read_text(encoding="utf-8"))
     except (OSError, ValueError):

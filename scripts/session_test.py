@@ -11,7 +11,7 @@
   5. The SessionEnd mark ends the wait; a transcript that grew after it is open again.
   6. One ingest at a time: a second one is skipped (the worker) or waits (the night).
 Uses a throwaway data folder (data/session-test). Needs Ollama (embeddings); no Claude calls.
-Run: .venv\\Scripts\\python.exe scripts\\session_test.py
+Run: ~/.local/share/memory-layer/venv/bin/python scripts/session_test.py
 """
 
 import contextlib

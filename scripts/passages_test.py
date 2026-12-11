@@ -8,7 +8,7 @@
      read; a 6-character session id and an old wrap- moment both find their transcript.
   4. `moments` shows each moment's id, so `passages` can be called with it.
 Uses a throwaway data folder (data/passages-test). Needs Ollama (embeddings); no Claude calls.
-Run: .venv\\Scripts\\python.exe scripts\\passages_test.py
+Run: ~/.local/share/memory-layer/venv/bin/python scripts/passages_test.py
 """
 
 import json

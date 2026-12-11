@@ -4,7 +4,7 @@
 Every Claude Code session (Desktop's Code tab, T3 Code) starts its own copy.
 All of them read and write the same SQLite file (memory.py); WAL mode makes that safe.
 (Old moments with source 'chat' come from Desktop's chat tab, which older versions served too.)
-Run: .venv\\Scripts\\python.exe -m memory_layer.server
+Run: ~/.local/share/memory-layer/venv/bin/python -m memory_layer.server
 
 stdout carries the MCP protocol, so nothing in here may print to stdout.
 Logs go to stderr.

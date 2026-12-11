@@ -6,7 +6,7 @@ Covers two bugs found in a review:
 plus what the parser already dropped on purpose (harness records, compaction recaps).
 
 Uses a throwaway data folder (data/transcript-test), so real memory is untouched.
-Run: .venv\\Scripts\\python.exe scripts\\transcript_test.py
+Run: ~/.local/share/memory-layer/venv/bin/python scripts/transcript_test.py
 """
 
 import json
