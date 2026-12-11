@@ -1,0 +1,11 @@
+# memory-layer's day worker on Linux (memory_layer/worker.py): ingest every 10 minutes, so a session's
+# moment comes within minutes of it ending (docs/service.md). Install: install-units.sh.
+[Unit]
+Description=memory-layer day worker (moments for sessions that ended)
+After=network-online.target
+
+[Service]
+Type=oneshot
+WorkingDirectory=%h/Work/memory-layer
+# claude -p is found on the service PATH (thinker.claude_exe overrides; a fixed path broke on an update).
+ExecStart=%h/.local/share/memory-layer/venv/bin/python -m memory_layer.worker

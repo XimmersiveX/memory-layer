@@ -1,0 +1,11 @@
+#!/bin/sh
+# Runs one memory-layer hook (memory_layer/<name>.py) for the plugin (hooks.json, docs/plugin.md).
+# The memory's own venv where it is installed (a machine with the data root: its fallbacks need numpy),
+# else the system's python3 (the hooks' fast path is standard library only). No Python: do nothing,
+# since a hook must never break a session.
+py="${MEMORY_LAYER_PYTHON:-$HOME/.local/share/memory-layer/venv/bin/python}"
+if [ ! -x "$py" ]; then  # the system's: the hooks need 3.11 (tomllib); older would fail every call
+  py="$(command -v python3)" || exit 0
+  "$py" -I -S -c 'import sys; sys.exit(sys.version_info < (3, 11))' 2>/dev/null || exit 0
+fi
+exec "$py" -I "${CLAUDE_PLUGIN_ROOT:-$(dirname "$0")/..}/memory_layer/$1.py"

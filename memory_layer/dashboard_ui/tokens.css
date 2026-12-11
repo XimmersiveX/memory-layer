@@ -1,0 +1,40 @@
+/* memory-layer dashboard tokens. Console theme (Hallmark): graphite first, the paper colourway for light.
+   Amber is a person (the user, a decision waiting for them, the current page). Cool blue is an instrument
+   (Claude, a model, a measured strength, a time). Ok and bad are for diffs and failures only. */
+:root {
+  color-scheme: dark;
+  --space-3xs: 2px; --space-2xs: 4px; --space-xs: 8px; --space-sm: 12px; --space-md: 16px; --space-lg: 24px; --space-xl: 40px; --space-2xl: 64px; --space-3xl: 96px; --space-4xl: 144px;
+  --text-xs: 0.75rem; --text-sm: 0.875rem; --text-md: 1rem; --text-lg: 1.2rem; --text-xl: 1.44rem; --text-2xl: 1.728rem; --text-3xl: 2.074rem;
+  --text-display-s: 1.44rem; --text-display: 1.728rem; --text-section: 1.2rem; --text-title: 1rem; --text-lead: 1rem;
+  --text-reading: 3.2rem;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1); --ease-in: cubic-bezier(0.7, 0, 0.84, 0); --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+  --dur-micro: 120ms; --dur-short: 220ms; --dur-long: 420ms;
+  --container: 1320px; --gutter: 40px; --gap-columns: 32px; --section-gap-s: 120px; --section-gap: 144px; --section-gap-l: 176px;
+  --bar-h: 56px; --control-h: 36px; --measure: 68ch;
+  --z-base: 1; --z-raised: 10; --z-dropdown: 100; --z-sticky: 200; --z-sticky-nav: 300; --z-modal: 400; --z-toast: 500; --z-tooltip: 600;
+  --color-paper: oklch(17% 0.008 250); --color-paper-2: oklch(21% 0.009 250); --color-paper-3: oklch(13.5% 0.007 250);
+  --color-ink: oklch(95% 0.005 250); --color-ink-2: oklch(83% 0.008 250); --color-muted: oklch(71% 0.01 250);
+  --color-rule: oklch(31% 0.01 250); --color-rule-2: oklch(42% 0.012 250); --color-edge: oklch(56% 0.012 250);
+  --color-accent: oklch(82% 0.15 80); --color-accent-ink: oklch(18% 0.04 75); --color-accent-soft: oklch(29% 0.05 80); --color-focus: oklch(82% 0.15 80);
+  --color-cool: oklch(77% 0.12 245); --color-cool-soft: oklch(29% 0.05 245);
+  --color-ok: oklch(76% 0.15 150); --color-ok-soft: oklch(24.5% 0.03 150); --color-bad: oklch(70% 0.17 25); --color-bad-soft: oklch(24.5% 0.035 25);
+  --color-error: var(--color-bad); --color-success: var(--color-ok);
+  --chart-1: oklch(68% 0.13 245); --chart-2: oklch(52% 0.115 245); --chart-quiet: oklch(45% 0.012 250);
+  --font-display: "Host Grotesk", "Adwaita Sans", "Inter", ui-sans-serif, system-ui, sans-serif; --font-body: var(--font-display);
+  --font-outlier: "Atkinson Hyperlegible Mono", "Adwaita Mono", "JetBrains Mono", "JetBrainsMono Nerd Font", ui-monospace, monospace;
+  --radius-card: 10px; --radius-pill: 6px; --radius-chip: 4px; --rule-hair: 1px;
+  --shadow-card: none;
+  --tracking-display: -0.02em; --display-weight: 500;
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    color-scheme: light;
+    --color-paper: oklch(97% 0.006 85); --color-paper-2: oklch(99.5% 0.003 85); --color-paper-3: oklch(94% 0.008 85);
+    --color-ink: oklch(19% 0.01 60); --color-ink-2: oklch(32% 0.012 60); --color-muted: oklch(47% 0.012 60);
+    --color-rule: oklch(88% 0.008 85); --color-rule-2: oklch(77% 0.01 85); --color-edge: oklch(60% 0.012 85);
+    --color-accent: oklch(50% 0.11 70); --color-accent-ink: oklch(99% 0.01 85); --color-accent-soft: oklch(93% 0.05 80); --color-focus: oklch(50% 0.11 70);
+    --color-cool: oklch(50% 0.14 250); --color-cool-soft: oklch(93% 0.035 245);
+    --color-ok: oklch(47% 0.13 150); --color-ok-soft: oklch(94% 0.04 150); --color-bad: oklch(52% 0.18 25); --color-bad-soft: oklch(94% 0.028 25);
+    --chart-1: oklch(44% 0.12 250); --chart-2: oklch(62% 0.13 245); --chart-quiet: oklch(72% 0.01 85);
+  }
+}

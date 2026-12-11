@@ -1,0 +1,11 @@
+{
+  "name": "memory-layer",
+  "owner": {"name": "XimmersiveX"},
+  "plugins": [
+    {
+      "name": "memory-layer",
+      "source": "./",
+      "description": "Claude's long-term memory for Claude Code (docs/plugin.md)."
+    }
+  ]
+}

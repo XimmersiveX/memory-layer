@@ -1,0 +1,90 @@
+"""The keep pass: exact facts and lessons from a session that ended without a wrap-up.
+
+A look back (ingest's moment) keeps the story and the decisions but loses what a wrap-up saves as separate
+facts: on a replay, 2 of 20 wrap-up facts came through whole and few of Claude's lessons as lessons.
+So the same call that writes the look back also writes those facts, in the
+wrap-up's own form, each with a quote (summarize.FACTS_PROMPT; one read of the transcript).
+This module checks them and never writes them itself: they go to the review queue as one `keep_pass`
+proposal per session.
+
+Three checks before anything is proposed:
+  1. every fact quotes the line of the conversation it rests on, and the quote must be found in the
+     transcript (whitespace and case aside) or the fact is dropped: no invented details;
+  2. a fact memory already holds (similarity >= DUPLICATE_SIMILARITY to a live fact) is dropped, and so is
+     one the session saved itself with `remember` (similarity >= SAME_SESSION_DUPLICATE_SIMILARITY to any
+     fact of that session, a replaced one too: the keep pass reads the transcript, which shows what was
+     said, not what was saved);
+  3. at most REVIEW_MAX_FACTS facts.
+"""
+
+import re
+
+from memory_layer import memory
+from memory_layer.config import DUPLICATE_SIMILARITY
+from memory_layer.config import MIN_QUOTE_WORDS
+from memory_layer.config import SAME_SESSION_DUPLICATE_SIMILARITY
+from memory_layer.transcript import Session, to_text
+
+
+
+def _norm(s: str) -> str:
+    return re.sub(r"\s+", " ", s.replace("’", "'").replace("“", '"').replace("”", '"')).strip().lower()
+
+
+def quote_found(quote: str, text_norm: str) -> bool:
+    q = _norm(quote).strip(" .\"'…")
+    return len(q.split()) >= MIN_QUOTE_WORDS and q in text_norm
+
+
+def check(con, sess: Session, facts: list[dict], *, known_before: str | None = None):
+    """(kept, dropped with why): quotes found in the transcript, nothing memory already holds or the session
+    saved itself, at most REVIEW_MAX_FACTS. known_before: count only facts created before this time as known
+    (the replay, so the wrap-up's own later facts don't hide what the keep pass recovers)."""
+    text_norm = _norm(to_text(sess))
+    live = [r for r in con.execute("SELECT * FROM memories WHERE kind='fact' AND superseded_by IS NULL")
+            if not known_before or r["created"] < known_before]
+    own = [r for r in con.execute("SELECT * FROM memories WHERE kind='fact' AND session_id=?", (sess.session_id,))
+           if not known_before or r["created"] < known_before]  # replaced ones too
+    kept, dropped = [], []
+    for f in facts:
+        if not quote_found(f.get("quote", ""), text_norm):
+            dropped.append((f, "quote not found in the transcript"))
+            continue
+        vec = memory.embed(f["text"])
+        top = memory._rank(live, vec, 1)
+        if top and top[0][0] >= DUPLICATE_SIMILARITY:
+            dropped.append((f, f"already in memory ({top[0][0]:.2f}): {top[0][1]['text']}"))
+            continue
+        mine = memory._rank(own, vec, 1)
+        if mine and mine[0][0] >= SAME_SESSION_DUPLICATE_SIMILARITY:
+            dropped.append((f, f"already saved in this session ({mine[0][0]:.2f}): {mine[0][1]['text']}"))
+            continue
+        if len(kept) >= memory.REVIEW_MAX_FACTS:
+            dropped.append((f, f"over {memory.REVIEW_MAX_FACTS} facts"))
+            continue
+        kept.append(f)
+    return kept, dropped
+
+
+def propose(con, moment_id: str, sess: Session, facts: list[dict], model: str | None, at=None):
+    """One keep_pass proposal for the session (memory.propose). Returns (review id, created) or None."""
+    if not facts:
+        return None
+    action = {"facts": [{"text": f["text"], "who": f["who"], "status": f["status"]} for f in facts],
+              "moment": moment_id, "model": model or ""}
+    quotes = "; ".join(f"\"{memory._short(f['quote'], 120)}\"" for f in facts)
+    reason = (f"Session {sess.session_id[:8]} ended without a wrap-up; Claude ({model or 'unknown model'}) read "
+              f"it afterwards and would have kept these. Each rests on a line found in the transcript: {quotes}")
+    return memory.propose(con, "keep_pass", action, cites=[moment_id], reason=reason, source="keep_pass", at=at)
+
+
+def run_one(con, sess: Session, asked: list[dict], moment_id: str | None, *, model: str | None = None,
+            dry_run=False, known_before: str | None = None) -> dict:
+    """Check the facts the summary call wrote (summarize(..., facts=True)) and, unless dry_run or no moment,
+    propose them. Returns what happened, for logs and the replay."""
+    kept, dropped = check(con, sess, asked, known_before=known_before)
+    rid = None
+    if kept and moment_id and not dry_run:
+        rid = propose(con, moment_id, sess, kept, model)
+    return {"asked": asked, "kept": kept, "dropped": [{"fact": f, "why": w} for f, w in dropped],
+            "proposal": rid[0] if rid else None}

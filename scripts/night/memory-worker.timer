@@ -1,0 +1,11 @@
+# Every 10 minutes while the user is signed in. Each run is ingest: no Claude call unless a session ended,
+# went quiet, or grew since it was last read.
+[Unit]
+Description=memory-layer day worker every 10 minutes
+
+[Timer]
+OnBootSec=10min
+OnUnitActiveSec=10min
+
+[Install]
+WantedBy=timers.target

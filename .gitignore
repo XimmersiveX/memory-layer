@@ -1,0 +1,33 @@
+# Private data: never commit (see CLAUDE.md)
+data/
+*.sqlite
+*.sqlite3
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+
+# Local config and secrets
+.env
+.env.*
+config.local.*
+*.local.json
+.claude/settings.local.json
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# OS / editor
+Thumbs.db
+.DS_Store
+.vscode/
+.idea/
+
+
+# Private notes: a link to the notes home
+notes
+scratch

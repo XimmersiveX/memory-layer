@@ -1,0 +1,169 @@
+"""Repeated lessons test: both layers.
+
+  1. Saving a lesson (server._store, the path remember and wrap_up share): a lesson from another session
+     at REPEAT_LESSON_SCORE or above shows as "learned before" with the escalation, and is linked as a
+     repeat; one from the same session, or a fact that isn't a lesson, is not.
+  2. The night's repeat step (memory_layer/repeats.py) with a stand-in for Claude: only groups with a new
+     lesson, from two sessions, not yet linked, become `repeat` proposals; no call when nothing is new;
+     approving links them; a rejected one isn't proposed again.
+  3. The night run passes the last check's time and records the new one; a failed step keeps the old.
+Uses a throwaway data folder (data/repeats-test), so real memory is untouched. Needs Ollama (embeddings).
+Run: .venv\\Scripts\\python.exe scripts\\repeats_test.py
+"""
+
+import json
+import os
+import shutil
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+TEST_DATA = Path(tempfile.gettempdir()) / "memory-layer-tests" / "repeats-test"
+shutil.rmtree(TEST_DATA, ignore_errors=True)
+TEST_DATA.mkdir(parents=True)
+os.environ["MEMORY_LAYER_DATA"] = str(TEST_DATA)  # before importing memory_layer
+sys.path.insert(0, str(ROOT))
+
+from memory_layer import memory, night, repeats, server  # noqa: E402
+
+results = []
+
+
+def check(name: str, ok: bool, detail: str = "") -> None:
+    print(f"{'PASS' if ok else 'FAIL'}  {name}" + (f"  ({detail})" if detail else ""))
+    results.append(ok)
+
+
+def save(con, text, session, status="lesson"):
+    return server._store(con, text, who="claude", status=status, tier="", replaces="", origin="remember",
+                         session_id=session)[:2]
+
+
+def links(con, kind="repeats"):
+    return {(r["a"], r["b"]) for r in con.execute("SELECT a, b FROM links WHERE kind=?", (kind,))}
+
+
+con = memory.connect()
+
+# 1. At save. Two line-ending lessons from real memory (0.85 there).
+a, line_a = save(con, "In C:\\dev\\memory-layer some files use CRLF and some mixed endings; never use sed -i on "
+                      "them, and check git diff --stat for whole-file churn before committing.", "s-one")
+check("first lesson: nothing learned before", "learned before" not in line_a, line_a)
+b, line_b = save(con, "On Windows git repos, sed -i converts CRLF files to LF; use the Edit tool or perl for "
+                      "in-place edits there.", "s-two")
+check("same lesson, other session: learned before", "learned before:" in line_b and a[:memory.SHORT_ID] in line_b,
+      line_b)
+check("the escalation is added once to the whole reply",
+      server._with_escalation(line_b + line_b).count("isn't sticking") == 1
+      and "isn't sticking" not in server._with_escalation(line_a))
+_, line_same = save(con, "On Windows git repos, sed -i converts CRLF files to LF; use the Edit tool or perl for "
+                         "in-place edits there.", "s-later")
+check("the same lesson word for word, later: strengthened and marked learned before",
+      line_same.startswith("Already known") and "learned before" in line_same, line_same)
+_, line_mine = save(con, "On Windows git repos, sed -i converts CRLF files to LF; use the Edit tool or perl for "
+                         "in-place edits there.", "s-two")
+check("...but not when it's the same conversation", "learned before" not in line_mine, line_mine)
+check("linked as a repeat, new to old", (b, a) in links(con))
+check("the earlier lesson isn't also a 'close to' line", line_b.count(a[:memory.SHORT_ID]) == 1, line_b)
+# The two heredoc-backslash lessons (0.81 in real memory), here written in one session: a duplicate, not a repeat.
+c1, _ = save(con, "Writing Windows paths inside Python strings in a heredoc turned \\b into a control character "
+                  "in Jack's notes; build such paths with chr(92) or raw strings and check the result.", "s-heredoc")
+c2, line_c = save(con, "In Jack's server repo, Python heredocs that write Windows paths turn \\t into a tab; use "
+                       "the Edit tool or raw strings for such text, and grep for tabs afterwards.", "s-heredoc")
+check("same session: not learned before", "learned before" not in line_c and (c2, c1) not in links(con), line_c)
+d, line_d = save(con, "On Windows git repos, sed -i converts CRLF files to LF, so the Edit tool is used for "
+                      "in-place edits there.", "s-three", status="stated")
+check("not a lesson: no learned-before line", "learned before" not in line_d, line_d)
+
+# 2. The night step, with a stand-in for Claude.
+e, _ = save(con, "Before telling Jack memory lacks something, recall first; I answered from the docs.", "s-four")
+f, _ = save(con, "I gave opinions on AI news without checking memory, which already had it.", "s-five")
+asked = []
+
+
+def ask_with(groups):
+    def ask(system, user, schema, purpose=""):
+        asked.append(user)
+        return {"groups": groups}
+    return ask
+
+
+time.sleep(1.1)
+since = memory.now()
+time.sleep(1.1)
+check("nothing new since: no call", repeats.find(con, since, ask=ask_with([])) == [] and asked == [])
+g, _ = save(con, "I asked Jack about his backups instead of recalling first; memory had the answer.", "s-six")
+short = lambda i: i[:memory.SHORT_ID]  # noqa: E731
+# A wrap-up moment of the Code session that saved g with remember: a lesson its wrap-up kept is the same conversation.
+wm = memory.upsert_moment(con, "wrap-test-six", title="Backups", summary="s", source="code", started=memory.now(),
+                          ended=memory.now(), origin="wrap_up", code_session="s-six")
+g2, _ = memory.add_or_reinforce(con, "When Jack asks about the server's restore steps, I read the runbook first.",
+                                who="claude", status="lesson", session_id="wrap-test-six", source_id=wm)[:2]
+check("a wrap-up's lesson belongs to its Code session", memory.conversation(con, memory.get(con, g2)) == "s-six")
+groups = [
+    {"lessons": [short(g), short(e), short(f)], "mistake": "answered without checking memory first"},
+    {"lessons": [short(g), short(g2)], "mistake": "one conversation, remember and its wrap-up"},
+    {"lessons": [short(g), 123, None], "mistake": "ids that aren't strings"},
+    {"lessons": [short(e), short(f)], "mistake": "no new lesson in it"},
+    {"lessons": [short(g), "deadbeef"], "mistake": "only one real lesson"},
+    {"lessons": [short(b), short(a)], "mistake": "already linked as a repeat"},
+]
+out = repeats.run(con, since, ask=ask_with(groups))
+check("one call, and the new lessons are marked new", len(asked) == 1 and "NEW LESSONS\n" + short(g) in asked[0])
+props = memory.open_reviews(con)
+check("only the real group is proposed", out == "1 proposed (1 found)" or out == "1 proposed", out)
+check("the proposal is a repeat of the three", len(props) == 1 and props[0]["kind"] == "repeat"
+      and set(json.loads(props[0]["payload"])["lessons"]) == {e, f, g}, str([dict(p) for p in props]))
+shown = memory.format_review(con, props[0])
+check("the review shows what approving does", "Then Claude puts a stronger fix in place" in shown, shown)
+msg = memory.decide_review(con, props[0]["id"], True)
+check("approving links every two of them", memory.linked_repeats(con, [e, f, g]), msg)
+check("the reply says to escalate", "isn't sticking" in msg, msg)
+again = repeats.run(con, since, ask=ask_with(groups[:1]))
+check("a linked group isn't proposed again", again == "0 proposed (0 found)" or again.startswith("0 proposed"), again)
+
+h, _ = save(con, "I restated a project's status in my own short words; the hand-over's words were right.", "s-7")
+i, _ = save(con, "I called a feature unbuilt from a shortened reading of the hand-over.", "s-8")
+grp = [{"lessons": [short(h), short(i)], "mistake": "restating status in my own words"}]
+repeats.run(con, since, ask=ask_with(grp))
+rid = next(p["id"] for p in memory.open_reviews(con) if p["kind"] == "repeat")
+memory.decide_review(con, rid, False, note="different mistakes")
+check("a rejected group isn't proposed again", repeats.run(con, since, ask=ask_with(grp)).startswith("0 proposed"))
+many = [{"lessons": [short(x), short(y)], "mistake": f"mistake {n}"}
+        for n, (x, y) in enumerate([(g, a), (g, b), (g, c1), (g, d), (h, a), (h, b), (h, c1)])]  # new + earlier; d isn't a lesson
+ids_before = {p["id"] for p in memory.open_reviews(con)}
+capped = repeats.run(con, since, ask=ask_with(many), limit=5)
+first = repeats.run(con, "", ask=ask_with(many), limit=5)
+check("a later night proposes at most the cap; the first night, all", capped.startswith("5 proposed")
+      and first.startswith("1 proposed") and len({p["id"] for p in memory.open_reviews(con)} - ids_before) == 6,
+      f"{capped} / {first}")
+con.close()
+
+# 3. The night run hands the step the last check's time and records the new one.
+seen = []
+
+
+def repeats_ok(con, since):
+    seen.append(since)
+    return "0 proposed"
+
+
+def repeats_broken(con, since):
+    seen.append(since)
+    raise RuntimeError("not signed in (test)")
+
+
+quiet = dict(ollama=lambda: "", ingest=lambda: (True, "", []), finder=lambda con, n: [], judge=lambda con: {})
+first = night.run(force=True, repeats=repeats_ok, **quiet)
+check("first night: every lesson is new", seen == [""] and first["steps"]["repeats"] == "0 proposed", str(seen))
+second = night.run(force=True, repeats=repeats_ok, **quiet)
+check("next night starts from the last check", seen[-1] == first["repeats_checked"], str(seen))
+broken = night.run(force=True, repeats=repeats_broken, **quiet)
+check("a failed step keeps the last check", broken["repeats_checked"] == second["repeats_checked"]
+      and broken["steps"]["repeats"].startswith("failed"), str(broken))
+
+ok = all(results)
+print(f"\n{sum(results)}/{len(results)} passed")
+sys.exit(0 if ok else 1)

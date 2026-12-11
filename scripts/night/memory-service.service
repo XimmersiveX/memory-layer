@@ -1,0 +1,17 @@
+# memory-layer's memory service on Linux (memory_layer/service.py): the MCP tools over HTTP and the push,
+# one process for every Claude Code session (docs/service.md). Install: install-units.sh.
+# After a code change: systemctl --user restart memory-service
+[Unit]
+Description=memory-layer memory service (MCP over HTTP, the push)
+After=network-online.target
+
+[Service]
+WorkingDirectory=%h/Work/memory-layer
+Environment=PYTHONWARNINGS=ignore
+Environment=MEMORY_LAYER_CLIENT=code
+ExecStart=%h/.local/share/memory-layer/venv/bin/python -m memory_layer.service
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

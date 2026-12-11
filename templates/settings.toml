@@ -1,0 +1,76 @@
+# memory-layer's settings: what you choose (docs/settings.md). It lives in the data root, next to
+# spaces.toml, and is read by memory_layer/settings.py when a process starts: restart the service after a
+# change. The `settings` tool (ask Claude) lists them and changes one, logged and undoable in `review`. Every line is optional; a missing one keeps its default (shown commented out). An environment
+# variable, where one is named, wins over this file. A misspelled key or a wrong value is shown at the top of
+# every session's wake note until it is fixed.
+
+[user]
+# How the prompts name you: summaries, the night judge, pushes. Without a name they say "the user".
+# name = "Alex"
+
+[thinker]
+# Who writes session summaries and judges the review queue: "claude" (`claude -p`, on your Claude plan)
+# or "local" (local_model, through Ollama). Env: MEMORY_LAYER_THINKER.
+# backend = "claude"
+# The Claude model for thinker jobs when a session's transcript names no model (a summary is written by the
+# model that had the session). Env: MEMORY_LAYER_CLAUDE_MODEL.
+# claude_model = "sonnet"
+# The night judge's model. Env: MEMORY_LAYER_JUDGE_MODEL.
+# judge_model = "opus"
+# For the local backend: the Ollama model (ollama/memory-qwen3-4b.Modelfile).
+# local_model = "memory-qwen3-4b"
+# "conversation" (first person, both sides) or "standard" (third person). Env: MEMORY_LAYER_SUMMARY_STYLE.
+# summary_style = "conversation"
+# The `claude` binary, if it isn't on PATH. Env: CLAUDE_EXE.
+# claude_exe = "/usr/local/bin/claude"
+
+[embeddings]
+# Env: OLLAMA_HOST_URL.
+# ollama_url = "http://127.0.0.1:11434"
+# Changing the model means re-embedding every memory.
+# model = "qwen3-embedding:0.6b"
+# How long Ollama keeps the embedder loaded between messages.
+# keep_alive = "24h"
+
+[push]
+# Memories pushed into a session when they match your message: "on", "shadow" (logged, not shown) or
+# "off". Env: MEMORY_LAYER_PUSH.
+# mode = "on"
+# At most this many per message.
+# max = 3
+# How close a fact must match your message to be pushed (0 to 1). Tuned with qwen3-embedding on one user's
+# labels: another embedding model, or a model that takes weak pushes as relevant, may need it higher.
+# min_score = 0.65
+# The same for a past session (a moment): a wrong one costs more, so the bar is higher.
+# min_score_moment = 0.71
+
+[feedback]
+# "on": Claude says which memory each push brought and whether it fit, and labels them at wrap-up; the
+# labels are what retune min_score. "off": pushes arrive quietly.
+# mode = "off"
+
+[capture]
+# A stretch of a session (one dated moment) ends after this many quiet minutes; 20 to 120.
+# stretch_gap = 30
+
+[wake]
+# The project whose sessions also see the night run and the review queue in their wake note.
+# home_project = "memory-layer"
+# The note every session gets as its rules.
+# rules_note = "how-we-work.md"
+
+[service]
+# Env: MEMORY_LAYER_HOST, MEMORY_LAYER_PORT.
+# host = "127.0.0.1"
+# port = 8730
+
+[fading]
+# Days for a memory's strength to halve, by starting tier; use slows it down.
+# half_life_detail = 15.0
+# half_life_normal = 30.0
+# half_life_key = 90.0
+# The most a half-life grows through use (meaningful memories excepted).
+# half_life_cap = 90.0
+# meaningful_half_life = 365.0
+# Below this strength a memory is cold: only a jog search finds it.
+# cold_below = 0.2

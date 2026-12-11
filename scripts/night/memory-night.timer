@@ -1,0 +1,10 @@
+# When: 03:00 every night while the user is signed in. Not Persistent: a missed night is caught up the next
+# night it runs, never at boot, so it never competes with the user for the GPU.
+[Unit]
+Description=memory-layer night run at 03:00
+
+[Timer]
+OnCalendar=*-*-* 03:00:00
+
+[Install]
+WantedBy=timers.target
