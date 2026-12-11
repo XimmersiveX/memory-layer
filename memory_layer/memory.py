@@ -95,9 +95,8 @@ CREATE TABLE IF NOT EXISTS uses (
     query     TEXT                         -- recall / jog: the search text (NULL in older rows)
 );
 
--- Proposals. Each carries the one action an approval applies; the night
--- judge decides each (docs/judge.md). Unanswered ones
--- expire (REVIEW_DAYS).
+-- Changes the stretch step and the night make, each recorded and applied at once (docs/changes.md).
+-- Older rows were proposals a night judge decided; unanswered ones expire (REVIEW_DAYS).
 CREATE TABLE IF NOT EXISTS review (
     id      TEXT PRIMARY KEY,
     kind    TEXT NOT NULL,                 -- merge / thread_closure / contradiction / keep_pass (REVIEW_KINDS)
@@ -111,20 +110,20 @@ CREATE TABLE IF NOT EXISTS review (
     note    TEXT                           -- the user's reason, if given
 );
 
--- What the night judge changed on its own (docs/judge.md): one row per proposal it applied or
+-- Every change made without the user (docs/changes.md): one row per change applied or
 -- rejected, with how to take it back. A table in each store, so undo travels with a restore of that space
 -- (docs/spaces-split.md). Nothing here is deleted; an undone change keeps its row.
 CREATE TABLE IF NOT EXISTS changes (
     id        TEXT PRIMARY KEY,
     at        TEXT NOT NULL,
     review_id TEXT NOT NULL,                 -- the proposal decided; '' for a settings change
-    action    TEXT NOT NULL,                 -- approved / rejected: what the judge did with the proposal; setting: a
+    action    TEXT NOT NULL,                 -- approved / rejected: what was done with the change; setting: a
                                              -- settings change (the `settings` tool, review_id ''; docs/settings.md);
                                              -- sorted: a fact Claude rewrote or retired (sort_fact, the night's
                                              -- still-true pass); replaced: `remember`/`wrap_up` replaces= (review_id '')
     what      TEXT NOT NULL,                 -- the proposal's "would" line, as it read then
-    why       TEXT,                          -- the judge's reason (a settings change: the note given, if any)
-    model     TEXT,                          -- the model that judged (NULL for a settings change)
+    why       TEXT,                          -- why (a settings change: the note given, if any)
+    model     TEXT,                          -- the model that wrote it (NULL for a settings change)
     undo      TEXT NOT NULL,                 -- JSON list of steps that take it back (undo_change)
     undone    TEXT                           -- when it was taken back, if it was
 );
@@ -341,7 +340,7 @@ def connect(path=None) -> sqlite3.Connection:
                                       ("aliases", "TEXT"))),
                         ("review", (("cites", "TEXT"), ("reason", "TEXT"), ("source", "TEXT"),
                                     ("decided", "TEXT"), ("note", "TEXT"),
-                                    # the night judge's view (docs/judge.md): approve / reject / ask
+                                    # a night judge's view, on older rows: approve / reject
                                     ("judged", "TEXT"), ("judge_why", "TEXT"), ("judge_fix", "TEXT"),
                                     ("judged_at", "TEXT"), ("judge_model", "TEXT")))):
         _add_columns(con, table, cols)
@@ -1222,10 +1221,10 @@ def format_thread(r, at=None) -> str:
 
 
 # ---------- the review queue ----------
-# Proposals: the night's finder, repeats and keep pass put them here, and the night judge decides each
-# (docs/judge.md; none waits for the user, who can still decide one in a session with
-# `review`). Each proposal carries the one action an approval applies, through the same code the tools use;
-# a rejected proposal is never proposed again; unanswered ones expire after REVIEW_DAYS.
+# Each change the stretch step and the night make is recorded here first and applied at once (apply_now,
+# docs/changes.md): the row carries the one action applied, through the same code the tools use, and an
+# undone or rejected one is never made again. Older rows waited for a night judge; an open
+# one left from then can still be decided with `review`; unanswered ones expire after REVIEW_DAYS.
 
 REVIEW_KINDS = ("merge", "thread_closure", "contradiction", "keep_pass", "repeat")
 
@@ -1342,25 +1341,6 @@ def expire_reviews(con, at=None) -> int:
     at = at or now()
     n = con.execute("UPDATE review SET status='expired', decided=? WHERE status='open' AND created < ?",
                     (at, _review_cutoff(at))).rowcount
-    con.commit()
-    return n
-
-
-LATER_WRAP_UP_NOTE = "expired: the session was wrapped up later, and its wrap-up saved its own facts"
-
-
-def expire_keep_passes(con, code_session: str, at=None, since: str | None = None) -> int:
-    """Expire open keep_pass proposals for a Code session wrapped up after the night read it: its wrap-up
-    saved its own facts, so (as in ingest) no keep pass for a wrapped-up session.
-    since: the wrap-up's stretch start (docs/stretches.md): only that stretch's proposals and later ones go;
-    an earlier stretch's stay, its wrap-up didn't cover them. None: every one of the session's."""
-    if not code_session:
-        return 0
-    n = con.execute(
-        "UPDATE review SET status='expired', decided=?, note=? WHERE kind='keep_pass' AND status='open' AND "
-        "json_extract(payload, '$.moment') IN (SELECT id FROM memories WHERE kind='moment' AND session_id=? "
-        f"AND (? IS NULL OR {STRETCH_START} >= ?))",
-        (at or now(), LATER_WRAP_UP_NOTE, code_session, since, since)).rowcount
     con.commit()
     return n
 
@@ -1529,54 +1509,47 @@ def _decide(con, ref: str, approve: bool, *, note="", at=None) -> tuple[str, lis
     return msg, undo
 
 
-# ---------- the night judge's changes (docs/judge.md) ----------
-# The judge (memory_layer/judge.py) decides; this applies every decision through _decide (the same code a
-# live review's yes runs) and logs each change with the steps that take it back. Nothing is deleted either way.
+# ---------- changes applied at once (docs/changes.md) ----------
+# What the stretch step and the night find (a stretch's facts, lessons made again, a resumed session's
+# second moment) is applied at once through _decide (the same code a live review's yes runs) and logged in
+# `changes` with the steps that take it back. No second model call decides it. Nothing is deleted either way.
 
-CHANGES_SHOWN_DAYS = 7  # `review` lists the judge's changes this far back: the weekly look
-JUDGE_DECISIONS = ("approve", "reject")  # no "ask": nothing waits for the user
-# The one guard left on the user's own facts once nothing waits for them: the judge's and the
-# still-true pass's prompts both carry it ({user} is filled by config.for_user).
+CHANGES_SHOWN_DAYS = 7  # `review` lists the changes this far back: the weekly look
+# The one guard on the user's own facts once nothing waits for them: the still-true pass's prompt carries
+# it ({user} is filled by config.for_user).
 USER_DECISIONS_RULE = ("A fact holding {user}'s own words or decision changes only when newer memory shows {user} "
                        "themselves changed it, never on something Claude merely said.")
-JUDGE_FIX_PROJECT = WAKE_HOME_PROJECT  # where a repeat's fix thread shows: the night line and queue are there too
+FIX_PROJECT = WAKE_HOME_PROJECT  # where a repeat's fix thread shows: the night line is there too
 
 
-def record_view(con, review_id: str, decision: str, why: str, model, *, fix=None, at=None) -> None:
-    """Store the judge's reading of a proposal on it: `review` shows it, and the judge reads a proposal only
-    while it has none (one call per read)."""
-    con.execute("UPDATE review SET judged=?, judge_why=?, judge_fix=?, judged_at=?, judge_model=? WHERE id=?",
-                (decision, why, fix or None, at or now(), model, review_id))
-    con.commit()
-
-
-def apply_judged(con, ref: str, decision: str, why: str, *, fix="", model=None, at=None) -> str:
-    """Apply the judge's approve or reject to an open proposal (every kind), and log the
-    change with its undo. An approval that no longer applies (something changed it since) is closed as
-    rejected instead, with that reason. An approved repeat also opens a thread for the stronger fix a live
-    session puts in place. ValueError if the proposal isn't open (then nothing changes)."""
+def apply_now(con, kind: str, action: dict, *, why: str, source: str, model=None, cites=(), at=None) -> str | None:
+    """Record one change and apply it at once, logged in `changes` with its undo. None if the same change was
+    made or undone before (the night runs every night; an undone one stays undone). ValueError if it no
+    longer applies (a memory it names was replaced since): nothing is recorded. If applying it fails anyway,
+    it is recorded as rejected, with that reason. A repeat also opens a thread for the stronger fix a live
+    session puts in place."""
     at = at or now()
-    r = resolve_review(con, ref)
-    a, approve = json.loads(r["payload"]), decision == "approve"
-    if decision not in JUDGE_DECISIONS:
-        raise ValueError(f"The judge decides one of {JUDGE_DECISIONS}, not '{decision}'.")
-    what = _would(con, r["kind"], a)
-    note = "decided by the night judge (its reason: `review`)"
+    action = _check_action(con, kind, action)  # ValueError if it no longer applies: nothing is recorded
+    if con.execute("SELECT 1 FROM review WHERE kind=? AND payload=? AND status != 'expired'",
+                   (kind, _payload(action))).fetchone():
+        return None  # made, refused or undone before: never twice
+    rid, _ = propose(con, kind, action, cites=cites, reason=why, source=source, at=at)
+    a = json.loads(con.execute("SELECT payload FROM review WHERE id=?", (rid,)).fetchone()[0])
+    what = _would(con, kind, a)
+    note = f"applied at once by {source}"
     try:
-        msg, undo = _decide(con, r["id"], approve, note=note, at=at)
+        msg, undo = _decide(con, rid, True, note=note, at=at)
+        action_done = "approved"
     except ValueError as e:
-        if not approve or r["status"] != "open":
-            raise
-        approve, why = False, f"no longer applies: {e}"
-        msg, undo = _decide(con, r["id"], False, note=note, at=at)
+        msg, undo = _decide(con, rid, False, note=f"{note}: no longer applies ({e})", at=at)
+        action_done, why = "rejected", f"no longer applies: {e}"
     # logged at once: nothing after this can leave an applied change without its undo
-    cid = _log_change(con, at, r["id"], "approved" if approve else "rejected", what, why, model, undo)
+    cid = _log_change(con, at, rid, action_done, what, why, model, undo)
     con.commit()
-    if approve and r["kind"] == "repeat":
+    if action_done == "approved" and kind == "repeat":
         # The fix is made by a live session: the thread shows in memory-layer's wake note, beside the night line.
-        tid, existing, _ = open_thread(con, f"Put a stronger fix in place for a mistake made again: {a['mistake']}."
-                                       + (f" The night judge suggests: {fix}" if fix else ""),
-                                       project=JUDGE_FIX_PROJECT, origin="judge", at=at)
+        tid, existing, _ = open_thread(con, f"Put a stronger fix in place for a mistake made again: {a['mistake']}.",
+                                       project=FIX_PROJECT, origin=source, at=at)
         if existing is None:
             con.execute("UPDATE changes SET undo=? WHERE id=?", (json.dumps(undo + [{"drop_thread": tid}]), cid))
             con.commit()
@@ -1593,7 +1566,7 @@ def _log_change(con, at, review_id, action, what, why, model, undo) -> str:
 
 def change_setting(con, name: str, value, *, why="", model=None, at=None) -> tuple[str, str]:
     """Set (value None: unset) one setting in settings.toml, checked as the loader checks it, and log it in
-    `changes` with its undo, as the judge's changes are: `review` lists it, review(undo=[id]) takes it back.
+    `changes` with its undo, as every change is: `review` lists it, review(undo=[id]) takes it back.
     A key with `fixed` set isn't changed here. Returns (change id, what changed: "push.max: 3 → 5").
     ValueError if it won't do (nothing changed, nothing logged)."""
     s = settings.SCHEMA.get(name)
@@ -1631,7 +1604,7 @@ def snapshot_worded(text: str, status=None) -> bool:
 
 def sort_fact(con, ref: str, *, text="", by="", status=None, why="", model=None, at=None) -> tuple[str, str]:
     """Claude's sorting of a stored fact (docs/sorting.md), logged in `changes` with its undo like
-    the judge's: `text` rewrites it (a state claim gone stale becomes the dated history that stays true; the
+    every change: `text` rewrites it (a state claim gone stale becomes the dated history that stays true; the
     old fact goes cold, linked; `status` if it changed, say an open question now settled), or `by` retires it in favour of a live fact that already says what came of it.
     Nothing is deleted. Returns (change id, the live fact's id). ValueError if it won't do (nothing changed)."""
     at = at or now()
@@ -1666,7 +1639,7 @@ def resolve_change(con, ref: str):
 
 
 def undo_change(con, ref: str, *, note="", at=None) -> str:
-    """Take back one of the judge's changes, or a settings change: its steps run in one transaction. An undone
+    """Take back one change (the stretch step's, the night's, a sort or a settings change): its steps run in one transaction. An undone
     reject reopens the proposal (with a fresh REVIEW_DAYS); an undone approval leaves the proposal rejected,
     so the night never proposes it again. A setting goes back to what the file had, unless it was changed
     again since."""
@@ -1732,7 +1705,7 @@ def format_change(c) -> str:
 
 WAKE_PATH = SYSTEM_DIR / "wake.md"
 # Said where claims come in, the wake note and a hand-over read with notes_read: 4 of the 6 lessons
-# the judge linked as one mistake (repeating a status without checking) came from a hand-over or the wake note,
+# the night linked as one mistake (repeating a status without checking) came from a hand-over or the wake note,
 # and the rule in how-we-work alone wasn't holding (docs/wake-and-rules.md).
 CHECK_FIRST = ("_A snapshot, not the live state: before repeating any status or count from it, check the thing "
                "itself (the code, queue, log or machine)._")
@@ -1743,26 +1716,23 @@ def _tokens(n: int) -> str:
     return f"{n / 1e6:.1f}M" if n >= 1e6 else f"{n / 1e3:.0f}k" if n >= 1e3 else str(n)
 
 
-def night_line(rec, still_open=None) -> str:
-    """The morning note in one line: what the last night run did.
-    `still_open`: how many of the night's proposals are open now (the wake note passes it); None at run
-    time. The judge decides every proposal, so one is open only past its nightly limit."""
+CHANGE_WORDS = {"keep_pass": "stretch fact sets saved", "repeat": "repeat(s) linked", "merge": "merge(s)"}
+
+
+def night_line(rec) -> str:
+    """The morning note in one line: what the last night run did, and the changes applied at once since the
+    night before (the day's stretch facts included)."""
     when = (rec.get("finished") or rec.get("started") or "")[:16].replace("T", " ")
-    moments, n_prop = rec.get("new_moments") or [], rec.get("proposals") or 0
+    moments = rec.get("new_moments") or []
     bits = []
     if moments:
         titles = "; ".join(_short(t or "untitled", 60) for t in moments[:3]) + ("; …" if len(moments) > 3 else "")
         bits.append(f"{len(moments)} new moment{'s' if len(moments) > 1 else ''} from sessions without a "
                     f"wrap-up ({titles})")
-    if n_prop:
-        s = "s" if n_prop > 1 else ""
-        bits.append(f"{n_prop} new proposal{s}" + (f", {still_open} still open" if still_open else ""))
-    j = rec.get("judge") or {}
-    if j.get("applied") or j.get("rejected"):
-        bits.append(f"the judge applied {j.get('applied', 0)} and rejected {j.get('rejected', 0)} "
-                    f"(each undoable in `review`)")
-    if j.get("stopped"):
-        bits.append(f"the judge stopped ({_short(j['stopped'], 80)}), the rest next night")
+    applied = rec.get("changes") or {}
+    if applied:
+        bits.append("applied since the night before: " + ", ".join(
+            f"{n} {CHANGE_WORDS.get(k, k)}" for k, n in sorted(applied.items())) + " (each undoable in `review`)")
     st = rec.get("still_true") or {}
     if st.get("applied") or st.get("check"):
         bits.append(f"still-true: {st.get('applied', 0)} stale fact(s) sorted (undoable in `review`), "
@@ -1899,18 +1869,11 @@ def _handover_lines(h, last) -> list[str]:
 
 
 def _queue_lines(con, at) -> list[str]:
-    """The night run's line and the review queue's."""
+    """The night run's line."""
     lines = []
     night = _night_record(at)
     if night:
-        still_open = con.execute("SELECT COUNT(*) FROM review WHERE status='open' AND created BETWEEN ? AND ?",
-                                 (night.get("started") or "", night["finished"])).fetchone()[0]
-        lines += [night_line(night, still_open), ""]
-    waiting = count_open_reviews(con, at)
-    if waiting:
-        s, them = ("s", "them") if waiting > 1 else ("", "it")
-        lines += [f"**{waiting} proposal{s} still open:** the night judge decides {them} next night "
-                  f"(`review` shows {them}).", ""]
+        lines += [night_line(night), ""]
     return lines
 
 

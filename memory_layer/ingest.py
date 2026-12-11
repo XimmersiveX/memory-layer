@@ -7,9 +7,10 @@ after the bookmark in the `sessions` table) is cut into stretches, and each clos
      session's moment so far as context: Claude via `claude -p`, or the local model with --thinker local
   2. is stored as its own dated moment (memory.upsert_moment, by_stretch): earlier stretches keep theirs,
      nothing is rewritten as the session grows
-  3. gets its keep pass: the same call writes facts, each with a quote; they are checked and go to the review
-     queue as one proposal per stretch, never straight into memory (memory_layer/keep_pass.py; the night judge
-     decides them). If the keep pass fails, the stretch isn't marked read, so the next run tries again.
+  3. gets its keep pass: the same call writes facts, each with a quote, under the rule for what belongs in
+     memory (told whether the project keeps its own notes); they are checked and saved at once, one change per
+     stretch, logged and undoable (memory_layer/keep_pass.py, docs/changes.md). If the keep pass fails, the
+     stretch isn't marked read, so the next run tries again.
 A later stretch with less than MIN_STRETCH_CHARS characters of dialogue ("thanks", "one more thing") makes no
 moment of its own (TAIL): the transcript keeps it. The session's last stretch waits while the copy changed in
 the last STRETCH_GAP_MINUTES (WAIT), unless the copy ends with a SessionEnd; earlier closed stretches of a
@@ -178,22 +179,30 @@ def writer_for(sess, thinker: str, override: str | None = None) -> str:
     return override or sess.main_model() or CLAUDE_MODEL
 
 
+def project_of(con, sess) -> tuple[str, bool]:
+    """The session's project (its folder's name, as notes name projects) and whether it keeps its own notes:
+    then nothing about it goes in memory (summarize.facts_prompt)."""
+    name = Path(sess.cwd).name if sess.cwd else ""
+    has = bool(name) and con.execute("SELECT 1 FROM notes WHERE project=? LIMIT 1", (name,)).fetchone() is not None
+    return name, has
+
+
 def keep_pass_line(con, sess, facts, mid, writer) -> tuple[bool, str]:
     """The keep pass for what no wrap-up covered (memory_layer/keep_pass.py): check the facts the summary
-    call wrote and propose them for review. Never stops ingest. Returns (ok, line): not ok means it failed and
-    the session should be tried again on the next run (the facts exist only in this call's answer). One
-    proposal per stretch: `sess` is the stretch the facts come from, `mid` its moment; a proposal for that
-    moment already means it was done."""
+    call wrote and save them at once, logged and undoable. Never stops ingest. Returns (ok, line): not ok
+    means it failed and the session should be tried again on the next run (the facts exist only in this
+    call's answer). One change per stretch: `sess` is the stretch the facts come from, `mid` its moment; a
+    keep pass for that moment already means it was done."""
     from memory_layer import keep_pass
     if con.execute("SELECT 1 FROM review WHERE kind='keep_pass' AND json_extract(payload, '$.moment')=?",
                    (mid,)).fetchone():
-        return True, "keep pass: already proposed for this part"
+        return True, "keep pass: already done for this part"
     try:
         r = keep_pass.run_one(con, sess, facts, mid, model=writer)
     except Exception as e:  # noqa: BLE001
         return False, f"keep pass failed, the session waits for the next run: {e}"
     why = "; ".join(d["why"][:60] for d in r["dropped"])
-    got = f"{len(r['kept'])} fact(s) proposed (review {r['proposal'][:8]})" if r["proposal"] else "nothing to keep"
+    got = f"{len(r['kept'])} fact(s) saved (undoable in `review`)" if r["saved"] else "nothing to keep"
     return True, f"keep pass: {got}" + (f", {len(r['dropped'])} dropped ({why})" if r["dropped"] else "")
 
 
@@ -268,6 +277,7 @@ def _main(argv=None) -> int:
         if going and segments:
             segments.pop()  # the last stretch is still going: it waits until it has been quiet STRETCH_GAP_MINUTES
         writer = writer_for(sess, args.thinker, args.model)
+        project, has_notes = project_of(con, sess)
         for a, b in segments:
             part = stretch_part(sess, a, b)
             ptext = to_text(part)
@@ -290,7 +300,8 @@ def _main(argv=None) -> int:
             try:
                 # One call writes the moment and the keep pass's facts (one read, one call).
                 s = summarize(part, backend=args.thinker, model=None if args.thinker == "local" else writer,
-                              facts=True, earlier=earlier["title"] if earlier is not None else "")
+                              facts=True, earlier=earlier["title"] if earlier is not None else "",
+                              project=project, has_notes=has_notes)
                 mid = memory.upsert_moment(
                     con, sid, title=s["title"] or sess.title or "Untitled session", summary=s["summary"],
                     decisions=s["decisions"], open_items=s["open_items"], keep=s["keep"], source="code",

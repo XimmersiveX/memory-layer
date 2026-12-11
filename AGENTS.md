@@ -1,8 +1,9 @@
 # memory-layer
 
 Claude's long-term memory for Claude Code: one SQLite store of moments, facts, threads and notes, local
-embeddings through Ollama, an MCP service, a plugin whose hooks capture every session, and a night run
-whose judge decides every proposed change (logged, undoable). How it works: `docs/design.md` first.
+embeddings through Ollama, an MCP service, a plugin whose hooks capture every session, a worker that turns
+each stretch into a moment and its facts, and a night run; every change is applied at once, logged and
+undoable. How it works: `docs/design.md` first.
 
 ## Run and test
 
@@ -30,7 +31,8 @@ whose judge decides every proposed change (logged, undoable). How it works: `doc
 - Embeddings stay local. The night's thinking goes through `claude -p`; one model call per read of the
   same input. A session's summary is written by the model that had the session; every memory records its
   writer.
-- The night judge decides every proposal and applies it, logged and undoable (`docs/judge.md`).
+- What memory changes on its own is applied at once, logged and undoable; the rule for what to keep is in
+  the call that writes it, not in a second call (`docs/changes.md`).
 - Transcripts are cold storage: one converted copy per session id, kept by the service, never recalled by
   default (`docs/service.md`).
 - memory-layer never changes a client's own memory setting.
@@ -40,8 +42,8 @@ whose judge decides every proposed change (logged, undoable). How it works: `doc
 - `memory_layer/`: `memory.py` the store; `server.py` the MCP tools, `service.py` them over HTTP (`/push`,
   `/wake`, `/turns`, `/note`); `settings.py` the data root's `settings.toml`, `config.py` the rest;
   `thinker.py` the model calls; `convert.py` (client) and `turns.py` (service) each session's copy;
-  `transcript.py`, `summarize.py`, `ingest.py`, `worker.py` sessions into moments; `keep_pass.py`,
-  `finder.py`, `repeats.py`, `judge.py`, `still_true.py`, `night.py` the night run; `passages.py` exact
+  `transcript.py`, `summarize.py`, `ingest.py`, `worker.py`, `keep_pass.py` stretches into moments and
+  facts; `finder.py`, `repeats.py`, `still_true.py`, `night.py` the night run; `passages.py` exact
   words; `notes.py`, `notes_import.py`, `note_files.py` notes and files; `dashboard.py`,
   `dashboard_http.py`, `dashboard_ui/` the read-only dashboard at `/ui`. Hooks: `wake_client.py`,
   `push_client.py`, `tool_call_hook.py`, `archive_transcript.py`.

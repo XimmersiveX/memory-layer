@@ -12,8 +12,8 @@ session reads into its own conversation.
   message gets the few memories that match it pushed into context; Claude can `recall`, `remember` and
   `wrap_up` through MCP tools.
 - **It forgets like a mind.** Memories fade with time and come back with use; nothing is deleted while it
-  is built. A night run merges duplicates, closes finished threads and checks what may no longer be true;
-  a judge decides each change, and every change can be undone.
+  is built. A night run merges duplicates, links lessons learned again and checks what may no longer be
+  true; every change is logged and can be undone.
 
 How each part works: `docs/design.md` first, then the rest of `docs/`.
 

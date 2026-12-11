@@ -24,7 +24,7 @@ listens on `127.0.0.1:8730` (`service.host`, `service.port`; set in `settings.to
 `systemctl --user restart memory-service`. By hand: `python -m memory_layer.service`.
 
 Two timers run beside it: `memory-worker` (ingest every 10 minutes) and `memory-night` (the night run:
-`docs/daily-use.md`, "The night", and `docs/judge.md`).
+`docs/daily-use.md`, "The night", and `docs/changes.md`).
 
 ## The hooks
 

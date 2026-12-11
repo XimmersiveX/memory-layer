@@ -26,11 +26,11 @@ pushed 10 more times over the following days.
   when an open question is now settled.
 - **Retire** (`by=`): the fact goes cold behind a live fact that already says what came of it.
 
-Each sort is a `sorted` row in `changes`, like the judge's changes. `review` lists it and
+Each sort is a `sorted` row in `changes`, like every change made at once (`docs/changes.md`). `review` lists it and
 `review(undo=[id])` takes it back. An undone rewrite brings the old fact back and puts the new one cold
 behind it. Nothing is deleted. Test: `scripts/sorting_test.py`.
 
-The rule is the judge's (`docs/judge.md`): Claude decides and applies, logged and undoable. A fact holding
+The rule is the one for every change (`docs/changes.md`): Claude decides and applies, logged and undoable. A fact holding
 the user's own words or decisions changes only when newer memory shows the user changed it.
 
 ## Keeping it sorted (step 2)
@@ -40,7 +40,7 @@ Preferring facts that stay true in pushes wouldn't help either: "done" facts wer
 "stated" ones (34 of 70 against 36 of 83). The gap was that nothing went back and replaced an old fact once
 things changed. Three parts close it:
 
-1. **The still-true pass** (`memory_layer/still_true.py`, night step 3d, after the judge).
+1. **The still-true pass** (`memory_layer/still_true.py`, night step 3c, after repeats).
    - **What it reads:** live facts at least 7 days old, not lessons, that are worded as a snapshot
      (`memory.SNAPSHOT_WORDING`) or have a state status (done, open, planned, to_check). A fact is read
      only if a newer memory scores 0.65 or more among its 4 nearest; with nothing newer nearby, memory
@@ -60,7 +60,7 @@ things changed. Three parts close it:
 3. **`remember` and `wrap_up` note snapshot wording.** A new fact that reads like "Since X, Y is…" gets a
    short note suggesting dated history or a pointer to the live state. It's mechanical, at the moment a fact
    is written: replays showed that rule lines alone don't change behaviour. The night's facts prompt for
-   sessions without a wrap-up (`summarize.FACTS_PROMPT`) asks for dated history too. The measure is the
+   sessions without a wrap-up (`summarize.facts_prompt`) asks for dated history too. The measure is the
    share of new facts with snapshot wording (17% when this went in).
 
 Tests: `scripts/still_true_test.py`; the night order in `scripts/night_test.py`.

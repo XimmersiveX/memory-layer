@@ -93,37 +93,44 @@ check("a fact the session saved and then replaced still counts (the replaced one
       not kept_r and dropped_r[0][1].startswith("already saved in this session") and "learn button" in dropped_r[0][1],
       str(dropped_r))
 
-# 3. The proposal: one keep_pass per session, tied to the moment, quotes in the reason; approval saves the facts.
+# 3. Saved at once: one keep_pass change per stretch, tied to the moment, quotes in the reason, logged with its
+#    undo; nothing waits in a queue.
 mid = memory.upsert_moment(con, sess.session_id, title="Porch light", summary="Jack dimmed the porch light.",
                            source="code", started=sess.started, ended=sess.ended, origin="ingest")
-r = keep_pass.run_one(con, sess, facts[:1], mid, model="claude-opus-5-5")
-row = con.execute("SELECT * FROM review WHERE id=?", (r["proposal"],)).fetchone()
-payload = json.loads(row["payload"])
-check("proposed as keep_pass", row["kind"] == "keep_pass" and row["source"] == "keep_pass"
-      and payload["moment"] == mid and payload["facts"][0]["text"].startswith("Jack decided to dim"), str(dict(row)))
-check("reason carries the quote", "hold the porch light at 40% brightness" in row["reason"], row["reason"])
 before = con.execute("SELECT count(*) FROM memories WHERE kind='fact'").fetchone()[0]
-memory.decide_review(con, r["proposal"], True)
+r = keep_pass.run_one(con, sess, facts[:1], mid, model="claude-opus-5-5")
 after = con.execute("SELECT count(*) FROM memories WHERE kind='fact'").fetchone()[0]
-check("approval saves the fact", after == before + 1)
-check("nothing kept, nothing proposed", keep_pass.run_one(con, sess, [], mid)["proposal"] is None)
+row = con.execute("SELECT * FROM review WHERE kind='keep_pass'").fetchone()
+payload = json.loads(row["payload"])
+check("saved at once", after == before + 1 and r["saved"] and r["saved"].startswith("Saved: Jack decided to dim"),
+      str(r["saved"]))
+check("recorded as keep_pass, applied", row["kind"] == "keep_pass" and row["source"] == "keep_pass"
+      and row["status"] == "approved" and payload["moment"] == mid, str(dict(row)))
+check("reason carries the quote", "hold the porch light at 40% brightness" in row["reason"], row["reason"])
+change = con.execute("SELECT * FROM changes WHERE review_id=?", (row["id"],)).fetchone()
+check("logged with the writer and its undo", change["action"] == "approved" and change["model"] == "claude-opus-5-5"
+      and bool(json.loads(change["undo"])))
+check("nothing waits in a queue", memory.count_open_reviews(con) == 0)
+saved_id = next(st["fade"] for st in json.loads(change["undo"]) if "fade" in st)
+memory.undo_change(con, change["id"])
+check("undo fades the saved fact, never deletes it", memory.get(con, saved_id)["strength"] == 0)
+check("nothing kept, nothing saved", keep_pass.run_one(con, sess, [], mid)["saved"] is None)
 
-# 4. Ingest proposes once per stretch: again for the same moment gets none; a later stretch (its own moment)
+# 4. Ingest saves once per stretch: again for the same moment gets none; a later stretch (its own moment)
 #    gets its own.
 ok, line = ingest.keep_pass_line(con, sess, facts[:1], mid, "claude-opus-5-5")
-check("ingest: once per stretch", ok and line == "keep pass: already proposed for this part", line)
+check("ingest: once per stretch", ok and line == "keep pass: already done for this part", line)
 newer = [{"text": "The porch dimmer's API takes a percent, not 0-255.", "who": "claude", "status": "lesson",
           "quote": "the dimmer's API wants percent, not 0-255"}]
 later = memory.upsert_moment(con, sess.session_id, title="Porch, later", summary="Later.", source="code",
                              started="2999-01-01T00:00:00", origin="ingest", by_stretch=True)
 ok, line = ingest.keep_pass_line(con, sess, newer, later, "claude-opus-5-5")
-check("ingest: a later stretch gets its own proposal", later != mid and ok and "proposed" in line
+check("ingest: a later stretch gets its own", later != mid and ok and "saved" in line
       and "already" not in line, line)
-memory.decide_review(con, line.split("(review ")[1][:8], False)  # done with it; later checks count open ones
 sess2 = Session("s-keep-2", "porch", turns=sess.turns)
 mid2 = memory.upsert_moment(con, "s-keep-2", title="Porch again", summary="Again.", source="code", origin="ingest")
 ok2, line2 = ingest.keep_pass_line(con, sess2, [facts[3], facts[1]], mid2, "claude-opus-5-5")
-check("ingest: line says what was proposed and dropped", ok2 and line2.startswith("keep pass: 1 fact(s) proposed (review ")
+check("ingest: line says what was saved and dropped", ok2 and line2.startswith("keep pass: 1 fact(s) saved")
       and "1 dropped (quote not found" in line2, line2)
 sess3 = Session("s-keep-3", "porch", turns=sess.turns)
 mid3 = memory.upsert_moment(con, "s-keep-3", title="Porch thrice", summary="Again.", source="code", origin="ingest")
@@ -138,7 +145,7 @@ sess4 = Session("s-keep-4", "porch", title="Porch four", started=sess.started, e
 fake_facts = {"facts": broken}
 
 
-def fake_summarize(session, backend=None, *, model=None, style=None, facts=False, earlier=""):
+def fake_summarize(session, backend=None, *, model=None, style=None, facts=False, earlier="", **_):
     asked_facts.append(facts)
     out = {"title": "Porch four", "summary": "Dimmed.", "decisions": [], "open_items": [], "keep": ""}
     return {**out, **fake_facts} if facts else out
@@ -159,20 +166,6 @@ sess4.turns = [*sess4.turns[:-1], dataclasses.replace(sess4.turns[-1], wrapped_u
 ingest.main(["--thinker", "claude", "--model", "claude-opus-5-5", "--force"])
 check("ingest: a wrapped-up part isn't read again, even with --force", len(asked_facts) == 2, str(asked_facts))
 
-# 6. A session wrapped up after the night read it: its open keep_pass proposal expires, others stay
-#    (a real case: the 03:00 keep pass read a session whose 07:18 wrap-up saved the same facts).
-rid2 = con.execute("SELECT id FROM review WHERE kind='keep_pass' AND status='open' AND id LIKE ?",
-                   (line2.split("(review ")[1][:8] + "%",)).fetchone()["id"]
-rid3 = keep_pass.propose(con, mid3, sess3, facts[4:5], "claude-opus-5-5")[0]
-review_row = lambda rid: con.execute("SELECT * FROM review WHERE id=?", (rid,)).fetchone()  # noqa: E731
-check("no session id expires nothing", memory.expire_keep_passes(con, "") == 0)
-check("wrap-up later: one proposal expired", memory.expire_keep_passes(con, "s-keep-2") == 1)
-check("...the session's own, with a note", review_row(rid2)["status"] == "expired"
-      and review_row(rid2)["note"] == memory.LATER_WRAP_UP_NOTE and bool(review_row(rid2)["decided"]))
-check("other sessions' proposals stay open", review_row(rid3)["status"] == "open")
-check("an approved proposal isn't touched", memory.expire_keep_passes(con, sess.session_id) == 0
-      and con.execute("SELECT status FROM review WHERE id=?", (r["proposal"],)).fetchone()["status"] == "approved")
-
 # 7. One session failing doesn't stop the night. On a failure one small call checks the
 #    thinker: if it answers, the failure is the session's own (FAIL, counted; GAVE UP after INGEST_MAX_TRIES
 #    nights, then quiet until the file changes); if it doesn't, ingest stops and counts nothing.
@@ -181,7 +174,7 @@ from memory_layer.config import INGEST_MAX_TRIES  # noqa: E402
 from memory_layer.thinker import ThinkerError  # noqa: E402
 
 sessions_now, bad, thinker_up, sizes = [], {"s-poison", "s-poison-2"}, [True], {}
-def fake_summarize_poison(session, backend=None, *, model=None, style=None, facts=False, earlier=""):
+def fake_summarize_poison(session, backend=None, *, model=None, style=None, facts=False, earlier="", **_):
     if session.session_id in bad:
         raise ThinkerError("claude -p failed: model not available")
     return {"title": "Fine", "summary": "Fine.", "decisions": [], "open_items": [], "keep": "", "facts": []}

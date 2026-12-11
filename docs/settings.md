@@ -8,8 +8,8 @@ values, defaults that suit someone new, and a tool to change them that is logged
 **Chosen by the user, in `settings.toml` in the data root** (26 keys in 9 sections). It travels and is
 backed up with the memory, next to `spaces.toml`.
 - `user`: the user's name, as the prompts use it (`user.name`, through `config.for_user`).
-- `thinker`: who thinks, which is also what it costs: `claude` or `local`; the summary model; the judge
-  model; the summary style.
+- `thinker`: who thinks, which is also what it costs: `claude` or `local`; the summary model; the night's
+  model for still-true (`judge_model`, named for an older night judge); the summary style.
 - `embeddings`: the Ollama address and model, how long it stays loaded.
 - `push`: on, shadow or off; how many per message; the cut-offs for facts and moments.
 - `feedback`: feedback mode (section 4).
@@ -38,9 +38,9 @@ name.
   `settings.problems()`, shown at the top of every wake note, and the default is used.
 - **The template** is `templates/settings.toml`, every key commented out with its default; a test checks it
   against `SCHEMA`.
-- **Prompts that name the user** (summaries, keep pass, repeats, judge, the push header, `remember`'s
-  description) use `config.for_user`'s `{user}` / `{user's}`; with no name they say "the user". The judge's
-  fix threads go under `wake.home_project`.
+- **Prompts that name the user** (summaries, keep pass, repeats, still-true, the push header, `remember`'s
+  description) use `config.for_user`'s `{user}` / `{user's}`; with no name they say "the user". A repeat's
+  fix thread goes under `wake.home_project`.
 - Hooks and the worker read the file afresh (each is a new process); the service needs
   `systemctl --user restart memory-service`.
 
@@ -50,7 +50,7 @@ name.
 - no arguments: every setting with its value and where it comes from (environment, the file, default);
 - `key` and `value`: checked by the loader's own `_check`, then written into `settings.toml` in place,
   comments kept (it replaces the key's line, or uncomments its template line, or adds it under its
-  section). Logged in the `changes` table (the judge's, `docs/judge.md`) with an undo step, so `review`
+  section). Logged in the `changes` table (`docs/changes.md`) with an undo step, so `review`
   lists it and `review(undo=[id])` takes it back. The tool says when the service needs a restart.
 
 **Keys the tool won't change** carry a `fixed` reason in `SCHEMA`: `embeddings.model` (changing it means

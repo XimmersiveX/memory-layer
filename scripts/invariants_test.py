@@ -65,7 +65,7 @@ for k in [k for k in os.environ if k.startswith(("MEMORY_LAYER_", "OLLAMA_"))]:
 os.environ.update(ENV)  # before importing memory_layer
 sys.path.insert(0, str(ROOT))
 
-from memory_layer import archive_transcript, data_root, ingest, judge, memory, server, thinker, turns  # noqa: E402
+from memory_layer import archive_transcript, data_root, ingest, memory, server, thinker, turns  # noqa: E402
 from memory_layer.config import HANDOFF_DIR, HANDOFF_STALE_HOURS  # noqa: E402
 from memory_layer.transcript import Session, Turn, take_hook_note  # noqa: E402
 
@@ -277,7 +277,8 @@ m_new = memory.rewrite_moment(con, [m_old], "s-rewrite", title="New take", summa
 ok(memory.get(con, m_old)["superseded_by"] == m_new, "rewrite: the old moment is superseded")
 kept("rewrite")
 
-# The night judge: approve a merge, a settled contradiction, a thread closure and a repeat; reject one.
+# Changes applied at once (apply_now): a merge, a settled contradiction, a thread closure and a repeat; one that
+# no longer applies is refused before anything is recorded.
 G1 = memory.add_fact(con, "Jack drinks tea at nine.", who="claude", status="stated", model="m", model_from="stated")
 G2 = memory.add_fact(con, "Jack has tea at nine.", who="claude", status="stated", model="m", model_from="stated")
 H1 = memory.add_fact(con, "The bench is pine.", who="claude", status="stated", model="m", model_from="stated")
@@ -289,40 +290,43 @@ I2 = memory.add_fact(con, "Lesson: check which port is used first.", who="claude
 J1 = memory.add_fact(con, "The barn is blue.", who="claude", status="stated", model="m", model_from="stated")
 J2 = memory.add_fact(con, "The barn is navy blue.", who="claude", status="stated", model="m", model_from="stated")
 T2, _, _ = memory.open_thread(con, "Sand the bench.", project="inv")
-night = {"merge": memory.propose(con, "merge", {"keep": G1, "drop": G2}, source="test")[0],
-         "contradiction": memory.propose(con, "contradiction", {"old": H1, "new": H2}, source="test")[0],
-         "thread_closure": memory.propose(con, "thread_closure", {"thread": T2, "status": "done"}, source="test")[0],
-         "repeat": memory.propose(con, "repeat", {"lessons": [I1, I2], "mistake": "wrong port"}, source="test")[0]}
-rejected = memory.propose(con, "merge", {"keep": J1, "drop": J2}, source="test")[0]
-
-
-def fake_judge(system, user, schema, purpose="", model=None):
-    verdict = "reject" if J2[:8] in user and J1[:8] in user else "approve"
-    return {"decision": verdict, "why": "test", "fix": "a test", thinker.ANSWERED_BY: "claude-inv-judge"}
-
-
-before_night = kept("before the judge")
-out = judge.run(con, ask=fake_judge)
-ok(out["applied"] == 4 and out["rejected"] == 1, f"the judge applied 4 and rejected 1 ({out})")
+memory.supersede(con, J2, J1, "test: retired before the late change is made")
+before_night = kept("before the changes")
+night = {"merge": ("merge", {"keep": G1, "drop": G2}),
+         "contradiction": ("contradiction", {"old": H1, "new": H2}),
+         "thread_closure": ("thread_closure", {"thread": T2, "status": "done"}),
+         "repeat": ("repeat", {"lessons": [I1, I2], "mistake": "wrong port"})}
+msgs = [memory.apply_now(con, k, a, why="test", source="test", model="claude-inv-night") for k, a in night.values()]
+ok(all(m and "no longer applies" not in m for m in msgs), f"four changes applied at once ({msgs})")
+try:
+    memory.apply_now(con, "merge", {"keep": G1, "drop": J2}, why="test", source="test", model="claude-inv-night")
+    refused = False
+except ValueError:
+    refused = True
+ok(refused and not con.execute("SELECT 1 FROM review WHERE payload LIKE ?", (f"%{J2}%",)).fetchone(),
+   "a change that no longer applies is refused, nothing recorded")
 ok(memory.get(con, G2)["superseded_by"] == G1 and memory.get(con, H1)["superseded_by"] == H2
    and memory.get_thread(con, T2)["status"] == "done" and memory.linked_repeats(con, [I1, I2]),
-   "the judge's changes applied")
-kept("the judge")
-changes = [c for c in memory.recent_changes(con) if c["review_id"] in {*night.values(), rejected}]
-ok(len(changes) == 5 and all(c["model"] == "claude-inv-judge" for c in changes),
-   "every judge change is logged with the model that judged")
+   "the changes applied")
+kept("the changes")
+reviewed = {r["id"]: r for r in con.execute("SELECT * FROM review WHERE source='test' AND decided IS NOT NULL "
+                                            "AND note LIKE 'applied at once%'")}
+changes = [c for c in memory.recent_changes(con) if c["review_id"] in reviewed]
+ok(len(changes) == 4 and all(c["model"] == "claude-inv-night" and c["action"] == "approved" for c in changes),
+   "every change is logged with the model that wrote it")
+ok(memory.apply_now(con, *night["repeat"], why="test", source="test") is None, "the same change isn't made twice")
 out = run(server.review(undo=[c["id"][:8] for c in changes]))
-ok(out.count("Undone:") == 5 and "Not undone" not in out, f"every judge change undone ({out[:300]})")
+ok(out.count("Undone:") == 4 and "Not undone" not in out, f"every change undone ({out[:300]})")
 after = kept("undo")
 ok(all(after["memories"][i] == s for i, s in before_night["memories"].items()), "undo: every supersede put back")
-ok(after["links"] == before_night["links"], "undo: the links are as before the night")
+ok(after["links"] == before_night["links"], "undo: the links are as before the changes")
 ok(all(after["threads"][t] == s for t, s in before_night["threads"].items()),
    "undo: every thread as before (status, closed, closed_by, note)")
 fix = set(after["threads"]) - set(before_night["threads"])
 ok(len(fix) == 1 and after["threads"][fix.pop()][0] == "dropped", "undo: the repeat's fix thread dropped, its row kept")
-ok(memory.resolve_review(con, rejected)["status"] == "open"
-   and all(memory.resolve_review(con, p)["status"] == "rejected" for p in night.values()),
-   "undo: a reject reopens its proposal, an approval leaves it rejected")
+ok(all(memory.resolve_review(con, c["review_id"])["status"] == "rejected" for c in changes),
+   "undo: an applied change's row is left rejected")
+ok(memory.apply_now(con, *night["merge"], why="test", source="test") is None, "an undone change isn't made again")
 ok("already undone" in run(server.review(undo=[changes[0]["id"][:8]])), "an undo is done once")
 kept("undo again")
 
@@ -347,7 +351,7 @@ kp = memory.get(con, fact_id("The fence posts are 2.4 m apart."))
 ok((kp["model"], kp["model_from"]) == ("claude-inv-keep", "stated"), "an approved keep pass: the model that read it")
 
 # Ingest, with a stand-in summary call: the moment is written by the session's own model; its keep pass
-# proposes facts with that model, and approving them stores it.
+# saves facts with that model at once.
 ING_SID = "ingest00-1111-2222-3333-444455556666"
 turns_in = [Turn("user", "Let's plan the garden beds. The beds should be 1.2 m wide.", "2026-12-01T09:00:00"),
             Turn("assistant", "Agreed: 1.2 m wide beds, so you can reach the middle.", "2026-12-01T09:01:00"),
@@ -357,7 +361,7 @@ sess = Session(ING_SID, "-home-x-garden", title="Garden beds", cwd="/home/x/gard
                ended="2026-12-01T09:03:00", turns=turns_in, models={"claude-inv-session": 2, "claude-other": 1})
 
 
-def fake_summarize(session, backend=None, *, model=None, style=None, facts=False, earlier=""):
+def fake_summarize(session, backend=None, *, model=None, style=None, facts=False, earlier="", **_):
     out = {"title": "Garden beds", "summary": f"Planned the beds (written by {model}).", "decisions": [],
            "open_items": [], "keep": ""}
     return {**out, "facts": [{"text": "Jack's garden beds are 1.2 m wide.", "who": "user", "status": "decided",
@@ -376,12 +380,11 @@ m = memory.get(con, ids_of("moment", "session_id=?", (ING_SID,))[0])
 ok((m["model"], m["model_from"]) == ("claude-inv-session", "thinker"), "ingest: the moment is the session's model's")
 kp_row = con.execute("SELECT * FROM review WHERE kind='keep_pass' AND json_extract(payload, '$.moment')=?",
                      (m["id"],)).fetchone()
-ok(kp_row is not None and json.loads(kp_row["payload"])["model"] == "claude-inv-session",
-   "ingest's keep pass: the proposal names the model")
-memory.decide_review(con, kp_row["id"], True)
+ok(kp_row is not None and json.loads(kp_row["payload"])["model"] == "claude-inv-session"
+   and kp_row["status"] == "approved", "ingest's keep pass: saved at once, naming the model")
 g = memory.get(con, fact_id("Jack's garden beds are 1.2 m wide."))
 ok((g["model"], g["model_from"], g["session_id"]) == ("claude-inv-session", "stated", ING_SID),
-   "...and the approved fact stores it, with the session it was said in")
+   "...and the saved fact stores it, with the session it was said in")
 kept("ingest")
 with contextlib.redirect_stdout(io.StringIO()):
     ingest.main(["--thinker", "claude", "--force"])  # read again: the moment is updated in place, not replaced

@@ -52,7 +52,7 @@ This is Claude's long-term memory, shared by all your Claude Code sessions with 
   `memory-find` (looking things up: past sessions by topic or date, what's still open, cold memory),
   `memory-keep` (what to save where, statuses, corrections, Claude's own keeps),
   `memory-wrap-up` (when the user says "wrap up" or ends the session),
-  `memory-review` (when the user says "review memory": what the night judge decided, undoable).
+  `memory-review` (when the user says "review memory": what memory changed on its own, undoable).
 """
 
 server = MCPServer(name="memory-layer", instructions=INSTRUCTIONS)
@@ -537,16 +537,12 @@ async def settings(key: str = "", value: str = "", unset: bool = False, note: st
 @server.tool()
 async def review(approve: list[str] | None = None, reject: list[str] | None = None, undo: list[str] | None = None,
                  note: str = "") -> str:
-    """Proposals the night judge decides (merge duplicates, close a thread that looks done,
-    fix a contradiction, keep facts from a session that wasn't wrapped up, link lessons learned again),
-    each with a short id and, once the night judge has read it, its view. Then what the night judge
-    decided on its own in the last 7 days, each with a change id.
-    With no ids: list both.
-    approve=[ids] applies exactly what each proposal says; reject=[ids] drops it (it won't be proposed
-    again); undo=[change ids] takes back what the judge did (a rejected proposal opens again);
-    note: optional reason. Decide only what the user said yes or no to; the `memory-review` skill has
-    the walk-through. Unanswered proposals expire after 14 days. Settings changes (`settings`) are listed
-    with the judge's and undone the same way."""
+    """What memory changed without the user in the last 7 days, each with a change id: facts a stretch
+    saved for a session that wasn't wrapped up, lessons linked as a mistake made again, a resumed session's
+    duplicate moment merged, stale facts sorted, settings changed. With no ids: list them.
+    undo=[change ids] takes one back (nothing is deleted; an undone change isn't made again); note:
+    optional reason. approve=[ids] / reject=[ids] decide a proposal still open from before changes were
+    applied at once. The `memory-review` skill has the walk-through."""
 
     def work(con):
         out = []
@@ -565,13 +561,13 @@ async def review(approve: list[str] | None = None, reject: list[str] | None = No
             memory.write_wake(con)
         rows = memory.open_reviews(con)
         listing = "\n".join(memory.format_review(con, r) for r in rows)
-        head = f"Open proposals ({len(rows)}):" if rows else "No open proposals."
+        head = f"Open proposals, from before changes were applied at once ({len(rows)}):" if rows else ""
         changes = memory.recent_changes(con)
-        tail = ([f"Changes (the night judge, sorted and replaced facts, settings) in the last {memory.CHANGES_SHOWN_DAYS} days "
+        tail = ([f"Changes in the last {memory.CHANGES_SHOWN_DAYS} days "
                  f"({len(changes)}; undo=[id] takes one back):"] + [memory.format_change(c) for c in changes]
                 if changes else [])
-        return "\n".join(out + ([""] if out else []) + [head] + ([listing] if listing else [])
-                         + ([""] + tail if tail else [])).strip()
+        tail = tail or [f"No changes in the last {memory.CHANGES_SHOWN_DAYS} days."]
+        return "\n".join(out + ([""] if out else []) + ([head, listing, ""] if rows else []) + tail).strip()
 
     return await _run(work)
 
@@ -715,15 +711,12 @@ async def wrap_up(
                             "conversation finished one, close it with `threads` done=[id] and tell the user; "
                             "leave the rest:\n" + "\n".join(memory.format_thread(r) for _, r in near))
         labels_out = _save_push_labels(con, push_labels or [], found, session_id, writer[0])
-        expired = memory.expire_keep_passes(con, found["session_id"], since=stretch) if found else 0
-        expired_out = (f"\nExpired {expired} keep-pass proposal(s) the night run made for this session: "
-                       "this wrap-up saved its own facts.") if expired else ""
         wake_out = "\nWake note updated." if memory.write_wake(con) else "\nWake note not updated (see server log)."
         if not found:
             threading.Thread(target=_recheck, args=(mid, title, session_id), daemon=True).start()
         covered_out = (f"\nIt covers {covered} earlier stretch moment(s) of this session the worker wrote; they "
                        "stay, linked.") if covered else ""
-        return f"{WRAP_UP_REPLY} '{title.strip()}'.{where_out}{covered_out}\n{facts_out}{kept_out}{decisions_out}{threads_out}{labels_out}{expired_out}{wake_out}"
+        return f"{WRAP_UP_REPLY} '{title.strip()}'.{where_out}{covered_out}\n{facts_out}{kept_out}{decisions_out}{threads_out}{labels_out}{wake_out}"
 
     return await _run(work)
 
@@ -850,8 +843,6 @@ def _recheck(mid: str, title: str, session_id: str) -> None:
                 if not row["model"] and found.get("model"):
                     con.execute("UPDATE memories SET model=?, model_from='transcript' WHERE id=?", (found["model"], mid))
                 con.commit()
-                # as wrap_up does when found at once: what it covered, since the last wrap-up
-                memory.expire_keep_passes(con, found["session_id"], since=_wrap_span(found["session_id"]))
                 memory.write_wake(con)
             finally:
                 con.close()

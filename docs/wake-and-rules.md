@@ -22,7 +22,7 @@ About where the session is:
 
 - **A check-first line** (`memory.CHECK_FIRST`): the note is a snapshot, not the live state; check the
   thing itself before repeating a status or count. `notes_read` adds the same line to every
-  `start-here.md`. Why: the night judge linked 6 lessons as one mistake (repeating a status without
+  `start-here.md`. Why: the night linked 6 lessons as one mistake (repeating a status without
   checking), 4 of them from a hand-over or this note, and the rule in the rules note alone didn't hold.
 - **Last time here:** the newest session in this folder.
 - **The hand-over**, only to the first session opened in the folder since it was written; that session
@@ -32,8 +32,8 @@ About where the session is:
   (`WAKE_DUE_DAYS`, `WAKE_DUE_THREADS`). A thread's `due` is read from the date its text starts with
   ("Around 2026-12-18: ...", "late December 2026"; `memory.due_from_text`), so `wrap_up` needs no date field.
 - **This project's open threads**, undated, at most 5 (`WAKE_HERE_THREADS`); a dated one waits for its week.
-- **In the home project only** (`wake.home_project`, default `memory-layer`): last night's run and any
-  proposal still open (the judge decides it the next night).
+- **In the home project only** (`wake.home_project`, default `memory-layer`): last night's run and
+  what was applied since the night before (`docs/changes.md`).
 - **One closing line** says how to ask for the rest: another project's hand-over (`notes_read
   <project>/start-here.md`), recent sessions (`moments`), all threads (`threads`).
 

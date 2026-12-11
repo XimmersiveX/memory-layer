@@ -122,7 +122,7 @@ async function log(ctx, body) {
     select('Kind of change', action, [['', 'Every kind'], ...kinds.map((a) => [a, capital(a)])], (v) => ctx.go(v ? `#/changes/log?action=${encodeURIComponent(v)}` : '#/changes/log')),
     h('p', { class: 'lead', role: 'status', text: `${plural(total, 'change')}${action ? ` of kind ${action}` : ''}, newest first${undone ? `; ${num(undone)} undone on this page` : ''}. Each can be undone here.` }));
   if (!items.length) {
-    fill(body, bar, empty(total ? 'No such page' : 'No changes yet', total ? `There are only ${num(total)} changes.` : 'When the night judge, a session or you change a memory, it is written down here.'));
+    fill(body, bar, empty(total ? 'No such page' : 'No changes yet', total ? `There are only ${num(total)} changes.` : 'When the night, a stretch, a session or you change a memory, it is written down here.'));
     return;
   }
   const groups = new Map();
@@ -196,13 +196,15 @@ async function nights(ctx, body) {
   ctx.stamp(res.at);
   const runs = res.data.runs;
   if (!runs.length) {
-    fill(body, empty('No night has run yet', 'The night run reads the day’s sessions, looks for repeats and stale facts, and lets a judge decide what is clear.'));
+    fill(body, empty('No night has run yet', 'The night run catches up on the day’s sessions, links lessons learned again and sorts stale facts.'));
     return;
   }
   const failed = runs.filter((r) => nightTrouble(r).length).length;
   const rows = runs.map((r) => {
     const trouble = nightTrouble(r);
     const j = r.judge;
+    const ch = r.changes;
+    const applied = ch ? Object.values(ch).reduce((a, b) => a + b, 0) : (j ? j.applied || 0 : 0);
     const st = r.still_true;
     const cl = r.claude;
     return h('details', { class: `night${trouble.length ? ' is-failing' : ''}` },
@@ -211,8 +213,7 @@ async function nights(ctx, body) {
         h('span', { class: 'night-outcome' }, trouble.length
           ? [h('span', { class: 'flag', 'aria-hidden': 'true' }), `Trouble: ${list(trouble)}`]
           : `Ran clean${took(r) ? ' in ' + took(r) : ''}`),
-        h('span', { class: 'night-cell', 'data-label': 'Proposed' }, r.proposals ? plural(r.proposals, 'proposal') : h('span', { class: 'quiet', text: 'none' })),
-        h('span', { class: 'night-cell', 'data-label': 'Judge' }, j ? `${num(j.applied || 0)} applied, ${num(j.rejected || 0)} rejected${j.waiting ? `, ${num(j.waiting)} left to you` : ''}` : h('span', { class: 'quiet', text: 'no record' })),
+        h('span', { class: 'night-cell', 'data-label': 'Applied' }, applied ? plural(applied, 'change') : h('span', { class: 'quiet', text: 'none' })),
         h('span', { class: 'night-cell', 'data-label': 'Still true' }, st ? `${num(st.read || 0)} read, ${num(st.applied || 0)} sorted${st.proposed ? `, ${num(st.proposed)} proposed` : ''}` : h('span', { class: 'quiet', text: 'no record' })),
         h('span', { class: 'night-cell', 'data-label': 'Claude' }, cl ? `${plural(cl.calls, 'call')}, ${compact(cl.read)} read, ${compact(cl.written)} written` : h('span', { class: 'quiet', text: 'no record' }))),
       h('div', { class: 'night-body' },
@@ -221,12 +222,13 @@ async function nights(ctx, body) {
           Object.entries(r.steps || {}).map(([name, value]) => h('div', { class: 'fact' }, h('dt', { text: capital(name.replaceAll('_', ' ')) }), h('dd', null, stepValue(value)))),
           r.new_moments && r.new_moments.length ? h('div', { class: 'fact' }, h('dt', { text: 'New moments' }), h('dd', null, h('ul', { class: 'plain-list' }, r.new_moments.map((t) => h('li', { text: t }))))) : null,
           st ? h('div', { class: 'fact' }, h('dt', { text: 'Still-true pass' }), h('dd', { text: `${num(st.candidates || 0)} candidates, ${num(st.read || 0)} read: ${num(st.kept || 0)} kept, ${num(st.applied || 0)} sorted on its own${st.proposed ? `, ${num(st.proposed)} proposed` : ''}, ${num(st.check || 0)} to check, ${num(st.refused || 0)} refused` })) : null,
+          ch && applied ? h('div', { class: 'fact' }, h('dt', { text: 'Applied since the night before' }), h('dd', { text: Object.entries(ch).map(([k, n]) => `${num(n)} ${k.replaceAll('_', ' ')}`).join(', ') })) : null,
           j ? h('div', { class: 'fact' }, h('dt', { text: 'Judge' }), h('dd', { text: `${num(j.judged || 0)} judged: ${num(j.applied || 0)} applied, ${num(j.rejected || 0)} rejected${j.waiting ? `, ${num(j.waiting)} left for you` : ''}` })) : null,
           h('div', { class: 'fact' }, h('dt', { text: 'Ran' }), h('dd', { class: 'measured', text: `${dayTime(r.started)} to ${r.finished ? clock(r.finished) : 'no finish recorded'}, on ${r.host || 'an unnamed host'}` })))));
   });
   fill(body, 
     h('p', { class: 'lead', text: `The last ${plural(runs.length, 'run')}${failed ? `, ${num(failed)} with trouble` : ', all clean'}. Open one for its steps.` }),
     h('div', { class: 'nights' },
-      h('div', { class: 'night-row night-head', 'aria-hidden': 'true' }, h('span', { text: 'Night' }), h('span', { text: 'Outcome' }), h('span', { text: 'Proposed' }), h('span', { text: 'Judge' }), h('span', { text: 'Still true' }), h('span', { text: 'Claude' })),
+      h('div', { class: 'night-row night-head', 'aria-hidden': 'true' }, h('span', { text: 'Night' }), h('span', { text: 'Outcome' }), h('span', { text: 'Applied' }), h('span', { text: 'Still true' }), h('span', { text: 'Claude' })),
       rows));
 }

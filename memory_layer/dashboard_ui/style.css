@@ -356,7 +356,7 @@ a.bars-row:focus-visible { outline-offset: -2px; }
 
 .nights { font-size: var(--text-sm); }
 .night { border-bottom: 1px solid var(--color-rule); }
-.night-row { display: grid; grid-template-columns: 8.5rem minmax(0, 1.5fr) 6.5rem minmax(0, 1fr) minmax(0, 1.2fr) minmax(0, 1.3fr); gap: var(--space-md); align-items: baseline; padding: var(--space-sm) var(--space-xs) var(--space-sm) var(--space-lg); }
+.night-row { display: grid; grid-template-columns: 8.5rem minmax(0, 1.5fr) minmax(0, 1.2fr) minmax(0, 1.2fr) minmax(0, 1.3fr); gap: var(--space-md); align-items: baseline; padding: var(--space-sm) var(--space-xs) var(--space-sm) var(--space-lg); }
 summary.night-row { position: relative; cursor: pointer; list-style: none; transition: background-color var(--dur-micro) var(--ease-out); }
 summary.night-row::-webkit-details-marker { display: none; }
 summary.night-row::before { content: ""; position: absolute; left: var(--space-xs); top: 1.15rem; width: 6px; height: 6px; border-right: 1.5px solid var(--color-muted); border-bottom: 1.5px solid var(--color-muted); transform: rotate(-45deg); transition: transform var(--dur-micro) var(--ease-out); }

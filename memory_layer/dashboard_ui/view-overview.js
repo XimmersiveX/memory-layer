@@ -29,7 +29,7 @@ export async function overview(ctx) {
   const needs = h('ul', { class: 'needs' });
   needs.append(h('li', { class: c.reviews_open ? 'is-waiting' : null },
     h('a', { href: '#/review' }, c.reviews_open
-      ? `${plural(c.reviews_open, 'proposal')} open, decided next night`
+      ? `${plural(c.reviews_open, 'proposal')} open from before`
       : 'No proposals open')));
   const threadsLine = h('li', null, h('a', { href: '#/threads' }, `${plural(c.threads_open, 'thread')} open`));
   needs.append(threadsLine);

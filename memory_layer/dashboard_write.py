@@ -40,7 +40,7 @@ def decide(ref, approve, note="") -> str:
 
 
 def undo(ref, note="") -> str:
-    """Take back one change of the judge's (or a setting's). ValueError says why not."""
+    """Take back one change (applied at once, a sort or a setting). ValueError says why not."""
     if not isinstance(ref, str):
         raise ValueError("a change id is needed")
     note = _note(note)

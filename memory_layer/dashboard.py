@@ -255,7 +255,7 @@ def overview(con, at=None) -> dict:
         "live_by_status": by("status", [c for c in live if c["kind"] == "fact"]),
         "live_by_model": by("model", live), "live_by_who": by("who", [c for c in live if c["kind"] == "fact"]),
         "going_cold": soon, "most_used": used, "recent": recent,
-        "night": {"record": night, "line": memory.night_line(night, n_open) if night else None},
+        "night": {"record": night, "line": memory.night_line(night) if night else None},
     }
 
 
@@ -426,7 +426,7 @@ def threads(con, status="open", at=None) -> dict:
 
 
 def review(con, at=None) -> dict:
-    """Proposals waiting (with the judge's view), those decided lately, and what the judge changed on its own."""
+    """Proposals still open, those decided lately (older ones with the judge's view), and what changed on its own."""
     at = at or memory.now()
     cutoff = memory._review_cutoff(at)
 

@@ -109,15 +109,6 @@ check("get_moment at / before: that stretch's, the latest earlier one",
       and memory.get_moment(con, "s-st", at="2026-12-01T09:00") is None
       and memory.get_moment(con, "s-st", before="2026-12-01T10:00")["id"] == s1)
 
-# A wrap-up expires only its own stretch's waiting keep-pass proposals (and later ones), not an earlier stretch's.
-fact = lambda t: {"facts": [{"text": t, "who": "user", "status": "decided"}], "model": ""}  # noqa: E731
-p1 = memory.propose(con, "keep_pass", {**fact("Jack stained the posts."), "moment": s1}, cites=[s1], reason="one")[0]
-p3 = memory.propose(con, "keep_pass", {**fact("Jack chose blue."), "moment": s3}, cites=[s3], reason="two")[0]
-n = memory.expire_keep_passes(con, "s-st", since="2026-12-01T10:00")
-status = lambda rid: con.execute("SELECT status FROM review WHERE id=?", (rid,)).fetchone()["status"]  # noqa: E731
-check("expire_keep_passes since: the wrap-up's stretch only, an earlier stretch's proposal stays open",
-      n == 1 and status(p3) == "expired" and status(p1) == "open", f"{n} {status(p1)} {status(p3)}")
-
 # 4. Ingest's loop, with a stand-in for Claude: after a wrap-up, each closed stretch gets its own moment (NEXT,
 #    with the moment before it as context), a small tail none (TAIL); nothing is read twice.
 arch = data_root.transcripts(TEST_DATA)  # the service's copies, one file per session id
@@ -128,7 +119,7 @@ ingest.still_open = lambda path: False
 asked = []
 
 
-def fake_summarize(s, backend=None, *, model=None, style=None, facts=False, earlier=""):
+def fake_summarize(s, backend=None, *, model=None, style=None, facts=False, earlier="", **_):
     asked.append((s.turns[0].text[:12], earlier, facts))
     return {"title": f"Porch from {s.started[11:16]}", "summary": "A stretch.", "decisions": [], "open_items": [],
             "keep": "", "facts": [{"text": "Jack set the porch light to go off at sunrise.", "who": "user",
@@ -152,11 +143,11 @@ check("...the wrap-up's moment kept as it was, one moment per stretch",
       [r["title"] for r in live] == ["Porch", "Porch from 08:05", "Porch from 10:40"] and live[0]["id"] == wrap
       and "NEXT s-b" in text, text)
 check("...the small tail makes none", "TAIL s-b porch (turns 9-10" in text, text)
-check("...each stretch's facts proposed", "1 fact(s) proposed" in text, text)
+check("...each stretch's facts saved", "1 fact(s) saved" in text, text)
 from memory_layer import worker  # noqa: E402
 kept = "\n".join(worker.shown(text))
 check("the day worker keeps NEXT and TAIL for the journal (dropped until 2026-12-06)",
-      "NEXT s-b" in kept and "TAIL s-b" in kept and "fact(s) proposed" in kept, kept)
+      "NEXT s-b" in kept and "TAIL s-b" in kept and "fact(s) saved" in kept, kept)
 ingest.main(["--thinker", "claude"])
 check("nothing new: not read again", len(asked) == 2)
 
@@ -183,7 +174,7 @@ plain = Session("s-d", "porch", title="Porch", started=NOW, ended=NOW, turns=[Tu
                                                                             Turn("assistant", "Hello.")])
 (arch / "s-d.jsonl").write_text("{}\n", encoding="utf-8")
 ingest.load = lambda path: plain if path.stem == "s-d" else sess
-ingest.summarize = lambda s, backend=None, *, model=None, style=None, facts=False, earlier="": {
+ingest.summarize = lambda s, backend=None, *, model=None, style=None, facts=False, earlier="", **_: {
     "title": "Look back", "summary": "A look back.", "decisions": [], "open_items": [], "keep": "", "facts": []}
 wd = memory.upsert_moment(con, "s-d", title="Wrapped", summary="The wrap-up's own words.", origin="wrap_up",
                           started=NOW, ended=NOW)

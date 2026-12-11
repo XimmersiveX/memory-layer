@@ -24,8 +24,8 @@ a session with no quiet gap longer than the stretch gap, and each stretch gets i
    session is still open can't be known, so the line would guess.
 7. **The night's ingest step is only a catch-up** (the worker missed it, the machine was asleep). It never
    decides that a session is over.
-8. **Keep-pass facts per stretch:** one proposal per stretch's moment, decided by the night judge
-   (`docs/judge.md`).
+8. **Keep-pass facts per stretch:** the stretch's own call writes them under the rule for what belongs in
+   memory, and they are saved at once as one change per stretch's moment, undoable (`docs/changes.md`).
 
 ## 2. Why these numbers
 
@@ -86,6 +86,7 @@ already written for the part before it (8 of 131 wrap-ups came after a 30-minute
 - `upsert_moment(keep_old=True)` takes over that stretch's ingest moment, and `memory.cover_stretches` the
   later stretches' ones: each stays, superseded by the wrap-up and linked (`rewrites`); a wrap-up's,
   rewritten or edited moment is never touched.
-- The wrap-up takes the first moment's strength and date, and its keep passes expire from the span's
-  start. The reply says how many moments it covered. A wrapped session spanning days is one moment.
+- The wrap-up takes the first moment's strength and date. Facts the stretches already saved stay; a wrap-up
+  fact at 0.92 or more like one of them strengthens it instead of adding a copy. The reply says how many
+  moments it covered. A wrapped session spanning days is one moment.
 - Its moment has the whole conversation in view, with `next_session` and Claude's keeps.

@@ -51,21 +51,20 @@ def ingest_one():
 
 
 def finder_one(con, limit):
+    """A merge applied at once, as apply_now records it: the row and its logged change."""
     calls.append("finder")
-    con.execute("INSERT INTO review (id, kind, payload, status, created, source) VALUES (?,?,?,?,?,?)",
-                (os.urandom(4).hex(), "merge", "{}", "open", memory.now(), "test"))
+    rid = os.urandom(4).hex()
+    con.execute("INSERT INTO review (id, kind, payload, status, created, source, decided) VALUES (?,?,?,?,?,?,?)",
+                (rid, "merge", "{}", "approved", memory.now(), "test", memory.now()))
+    con.execute("INSERT INTO changes (id, at, review_id, action, what, undo) VALUES (?,?,?,?,?,?)",
+                (os.urandom(4).hex(), memory.now(), rid, "approved", "merge (test)", "[]"))
     con.commit()
-    return ["proposed r: test"]
+    return ["applied merge: test"]
 
 
 def repeats_ok(con, since):
     calls.append("repeats")
     return "no new lessons (test)"
-
-
-def judge_ok(con):
-    calls.append("judge")
-    return {"judged": 0, "applied": 0, "rejected": 0}
 
 
 def still_true_ok(con):
@@ -80,34 +79,21 @@ def repeats_broken(con, since):
 
 con = memory.connect()
 con.close()
-steps = dict(ollama=ollama_ok, ingest=ingest_one, finder=finder_one, repeats=repeats_ok, judge=judge_ok,
-             still_true=still_true_ok)
+steps = dict(ollama=ollama_ok, ingest=ingest_one, finder=finder_one, repeats=repeats_ok, still_true=still_true_ok)
 
 # 1. A full night: every step in order, the record, the log line, the morning note in the wake note.
 rec = night.run(**steps)
 wake = memory.WAKE_PATH.read_text(encoding="utf-8")
-check("steps run in order", calls == ["ollama", "ingest", "finder", "repeats", "judge", "still_true"], str(calls))
-check("record counts the new moment and proposal",
-      rec.get("new_moments") == ["Fixing the porch light"] and rec.get("proposals") == 1, str(rec))
+check("steps run in order, no judge", calls == ["ollama", "ingest", "finder", "repeats", "still_true"], str(calls))
+check("record counts the new moment and the change applied",
+      rec.get("new_moments") == ["Fixing the porch light"] and rec.get("changes") == {"merge": 1}, str(rec))
 check("night.json written", json.loads(night.NIGHT_PATH.read_text(encoding="utf-8"))["night"] == rec["night"])
 check("one line in night_runs.jsonl", len(night.RUNS_LOG.read_text(encoding="utf-8").splitlines()) == 1)
 check("wake note has the morning line",
       "**Last night (" in wake and "1 new moment from sessions without a wrap-up (Fixing the porch light)" in wake
-      and "1 new proposal, " in wake and "to review" not in wake
+      and "applied since the night before: 1 merge(s) (each undoable in `review`)" in wake and "proposal" not in wake
       and "still-true: 1 stale fact(s) sorted (undoable in `review`), 1 need a look" in wake, wake)
 check("lock removed after the run", not night.LOCK.exists())
-
-# 1b. The morning review decides the night's proposal: the wake note stops calling it waiting.
-con = memory.connect()
-con.execute("UPDATE review SET status='approved', decided=? WHERE status='open'", (memory.now(),))
-con.commit()
-later_wake = memory.wake_text(con)
-con.execute("UPDATE review SET status='open', decided=NULL WHERE status='approved'")
-con.commit()
-con.close()
-check("decided proposals no longer read as waiting",
-      "1 new proposal, " in later_wake and "still open" not in later_wake, later_wake)
-check("partly decided", "6 new proposals, 2 still open" in memory.night_line({"finished": "x", "proposals": 6}, 2))
 
 # 2. Once a night: a second run the same day does nothing; --force runs.
 calls.clear()
@@ -118,7 +104,7 @@ check("second run the same night is skipped", again.get("skipped") == "already r
 calls.clear()
 rec = night.run(force=True, **{**steps, "ollama": ollama_down})
 wake = memory.WAKE_PATH.read_text(encoding="utf-8")
-check("no ingest without Ollama, later steps still run", calls == ["ollama", "finder", "repeats", "judge", "still_true"], str(calls))
+check("no ingest without Ollama, later steps still run", calls == ["ollama", "finder", "repeats", "still_true"], str(calls))
 check("stopped is recorded and shown", rec.get("stopped", "").startswith("Ollama isn't answering")
       and "stopped: Ollama isn't answering (test) (the rest waits for the next night)" in wake, wake)
 check("a stopped night can run again", not night.already_ran(rec["night"]))
@@ -148,10 +134,11 @@ check("nothing new", memory.night_line({"finished": "2026-11-28T03:01:00"})
       == "**Last night (2026-11-28 03:01):** nothing new.")
 con.close()
 
-# 7. The real finder over an empty archive proposes nothing and doesn't fail.
+# 7. The real finder over an empty archive applies nothing and doesn't fail; only changes since the night
+#    before are counted.
 calls.clear()
 real = night.run(force=True, **{**steps, "ingest": lambda: (True, "", []), "finder": night._finder})
-check("real finder step runs", real["steps"]["finder"] == [] and real["proposals"] == 0, str(real["steps"]))
+check("real finder step runs", real["steps"]["finder"] == [] and real["changes"] == {}, str(real))
 
 shutil.rmtree(TEST_DATA, ignore_errors=True)
 print(f"\n{sum(results)}/{len(results)} passed")

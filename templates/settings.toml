@@ -5,17 +5,17 @@
 # every session's wake note until it is fixed.
 
 [user]
-# How the prompts name you: summaries, the night judge, pushes. Without a name they say "the user".
+# How the prompts name you: summaries, the night run, pushes. Without a name they say "the user".
 # name = "Alex"
 
 [thinker]
-# Who writes session summaries and judges the review queue: "claude" (`claude -p`, on your Claude plan)
+# Who writes session summaries and the night's checks: "claude" (`claude -p`, on your Claude plan)
 # or "local" (local_model, through Ollama). Env: MEMORY_LAYER_THINKER.
 # backend = "claude"
 # The Claude model for thinker jobs when a session's transcript names no model (a summary is written by the
 # model that had the session). Env: MEMORY_LAYER_CLAUDE_MODEL.
 # claude_model = "sonnet"
-# The night judge's model. Env: MEMORY_LAYER_JUDGE_MODEL.
+# The model the night's still-true pass uses (the name is from an older night judge). Env: MEMORY_LAYER_JUDGE_MODEL.
 # judge_model = "opus"
 # For the local backend: the Ollama model (ollama/memory-qwen3-4b.Modelfile).
 # local_model = "memory-qwen3-4b"

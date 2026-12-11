@@ -80,9 +80,9 @@ THINKER = settings.get("thinker.backend")
 # summary by another model would be a stranger's account of the conversation.
 # CLAUDE_MODEL is only the fallback when a transcript names no model, and the model for other thinker jobs.
 CLAUDE_MODEL = settings.get("thinker.claude_model")
-# The night judge (judge.py): the model whose reviews the user agreed with when reviews were by hand.
+# The night's model for reading old facts against newer ones (still_true.py). The setting keeps its old
+# name, judge_model, from when a night judge used it, so existing settings files still work.
 JUDGE_MODEL = settings.get("thinker.judge_model")
-JUDGE_LIMIT = 15            # proposals the night judge reads a night (one call each); the rest wait a night
 # How summaries are written (summarize.py): "conversation" (first person, both sides) or "standard"
 # (the earlier style, focused on what the user said), kept as a switch.
 SUMMARY_STYLE = settings.get("thinker.summary_style")
@@ -209,7 +209,7 @@ REPEAT_LESSON_SCORE = 0.80  # a new lesson this close to a lesson from another s
                             # sessions, all real repeats; 0.79 was already two different lessons. Most repeats score
                             # lower (0.40-0.70: same mistake, other topic), so the night's repeat step reads for those.
 REVIEW_DAYS = 14            # an unanswered proposal expires after this
-REVIEW_MAX_FACTS = 6        # facts in one keep-pass proposal
+REVIEW_MAX_FACTS = 6        # facts one stretch's keep pass saves at most
 INGEST_LOCK_STALE_HOURS = 3   # an ingest lock this old is a crashed run's (a whole night's ingest takes well under that)
 NIGHT_INGEST_WAIT_S = 1800  # the night's ingest waits this long for a day worker's run to finish (memory_layer/worker.py)
 REPEAT_MAX_PROPOSALS = 5    # repeat proposals a night (memory_layer/repeats.py); the first night proposes all it finds

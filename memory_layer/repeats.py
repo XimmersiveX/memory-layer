@@ -8,8 +8,9 @@ first" about a game project, AI news, transcripts). An embedding sees the topic;
 
 So once a night, if lessons were saved since the last check, one Claude call reads the new lessons
 against all live lessons and names the groups that are the same mistake made again in another session.
-Each group becomes a `repeat` proposal; approving it links the lessons as repeats, and Claude then puts a
-stronger fix in place. Groups already linked, or proposed and rejected, aren't proposed again. The first
+Each group is linked at once as repeats, logged and undoable (memory.apply_now, docs/changes.md), and a
+thread asks a live session to put a stronger fix in place. Groups already linked, or linked and undone,
+aren't linked again. The first
 run reads every lesson as new (there is no earlier check), so it also finds the repeats from before.
 """
 
@@ -65,16 +66,19 @@ def find(con, since: str, *, ask=thinker.ask) -> list[dict]:
 
 
 def run(con, since: str, *, ask=thinker.ask, limit=REPEAT_MAX_PROPOSALS) -> str:
-    """Find and propose, largest groups first; returns the night record's line for this step. The first
-    run (since '') proposes every group: a later night reads only new lessons, so a group left out of the
+    """Find and link, largest groups first; returns the night record's line for this step. The first
+    run (since '') links every group: a later night reads only new lessons, so a group left out of the
     first would never come back."""
     groups = sorted(find(con, since, ask=ask), key=lambda g: -len(g["lessons"]))
     made = 0
     for g in groups:
         if since and made >= limit:
             break
-        rid, created = memory.propose(con, "repeat", g, cites=g["lessons"], source=SOURCE, reason=(
-            f"{len(g['lessons'])} lessons, saved in different sessions, read as one mistake made again: "
-            f"{g['mistake']}."))
-        made += created
-    return f"{made} proposed" + (f" ({len(groups)} found)" if len(groups) != made else "")
+        try:
+            done = memory.apply_now(con, "repeat", g, cites=g["lessons"], source=SOURCE, why=(
+                f"{len(g['lessons'])} lessons, saved in different sessions, read as one mistake made again: "
+                f"{g['mistake']}."))
+        except ValueError:  # a lesson replaced since it was read: the other groups still go
+            continue
+        made += done is not None
+    return f"{made} linked" + (f" ({len(groups)} found)" if len(groups) != made else "")

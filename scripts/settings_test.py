@@ -31,15 +31,15 @@ TEST_DATA = Path(tempfile.gettempdir()) / "memory-layer-tests" / "settings-test"
 PROBE = r"""
 import json, sys
 sys.path.insert(0, sys.argv[1])
-from memory_layer import config, settings, summarize, judge, push_hook, wake_hook, server, notes
+from memory_layer import config, settings, summarize, still_true, push_hook, wake_hook, server, notes
 print(json.dumps({
     "THINKER": config.THINKER, "CLAUDE_MODEL": config.CLAUDE_MODEL, "PUSH_MAX": config.PUSH_MAX,
     "PUSH_MODE": config.PUSH_MODE, "FEEDBACK": config.FEEDBACK,
     "PUSH_MIN": [push_hook.PUSH_MIN_SCORE, push_hook.PUSH_MIN_SCORE_MOMENT], "SERVICE_PORT": config.SERVICE_PORT, "HALF_LIFE": config.HALF_LIFE,
     "COLD_BELOW": config.COLD_BELOW, "WAKE_HOME_PROJECT": config.WAKE_HOME_PROJECT, "USER_NAME": config.USER_NAME,
     "problems": settings.problems(),
-    "conversation": summarize.SYSTEM_CONVERSATION, "standard": summarize.SYSTEM, "facts": summarize.FACTS_PROMPT,
-    "judge": judge.system_prompt("RULES"), "push": push_hook.PUSH_HEADER,
+    "conversation": summarize.SYSTEM_CONVERSATION, "standard": summarize.SYSTEM, "facts": summarize.facts_prompt("garden", True),
+    "still_true": still_true.SYSTEM, "push": push_hook.PUSH_HEADER,
     "tools": "\n".join(t.description or "" for t in __import__("asyncio").run(server.server.list_tools())),
     "label": notes.label({"kind": "note", "trust": "confirmed", "rev": 1, "updated": "2026-12-05", "as_of": None,
                           "pace": None}),
@@ -49,7 +49,7 @@ print(json.dumps({
 """
 
 # Every text that names the user, as the probe returns them.
-PROMPTS = ("conversation", "standard", "facts", "judge", "push", "tools")
+PROMPTS = ("conversation", "standard", "facts", "still_true", "push", "tools")
 results = []
 
 
@@ -120,7 +120,7 @@ check("good file: an int for a float becomes a float", isinstance(r["HALF_LIFE"]
 check("good file: no problems", r["problems"] == [], str(r["problems"]))
 check("good file: the name fills the prompts", "call Alex by name" in r["conversation"]
       and "Alex's future self" in r["standard"] and '"Alex decided ..."' in r["facts"]
-      and "Alex has found your judgment right" in r["judge"] and "tell Alex in one short line" in r["push"], r["judge"][:300])
+      and "your work with\nAlex" in r["still_true"] and "tell Alex in one short line" in r["push"], r["still_true"][:300])
 check("good file: tool description and labels", '"Alex prefers uv' in r["tools"]
       and "confirmed by Alex" in r["label"], r["label"])
 check("good file: no placeholder left, `who` is user (the name)", no_template_left(r)
@@ -293,7 +293,7 @@ check("tool: lists values, sources and what each does", "- push.max = 8  (settin
 check("tool: changes, with the undo and the restart", r["tool"].startswith("Changed push.max: 8 → 2 (change ")
       and "restarts" in r["tool"], r["tool"])
 check("tool: the installer's keys aren't changed", r["tool_bad"].startswith("Not changed: `service.port`"), r["tool_bad"])
-check("review lists setting changes", "setting: push.max: 8 → 2" in r["review"] and "settings) in the last" in r["review"],
+check("review lists setting changes", "setting: push.max: 8 → 2" in r["review"] and "Changes in the last" in r["review"],
       r["review"][-600:])
 check("usage: Claude calls in the window, cache counted as read, local left out",
       r["usage"][0] == {"calls": 2, "read": 3002, "written": 1500}, str(r["usage"][0]))

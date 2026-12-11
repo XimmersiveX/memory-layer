@@ -1,5 +1,5 @@
-// Open proposals with the judge's view (the night judge decides every one; a yes or no here,
-// confirmed in a second step, decides one first), anything failing, and what was decided lately.
+// Proposals still open from before changes were applied at once (a yes or no here, confirmed in a second
+// step, decides one), anything failing, and what was decided lately (older ones with the judge's view).
 
 import { get, post } from './api.js';
 import { actionBar } from './actions.js';
@@ -14,7 +14,7 @@ const KINDS = {
 const SOURCES = { still_true: 'the still-true pass', keep_pass: 'the keep pass', repeats: 'the repeats pass', finder: 'the duplicate finder', judge: 'the judge' };
 
 function judgeLine(judge) {
-  if (!judge) return h('p', { class: 'quiet', text: 'The judge has not looked at this one.' });
+  if (!judge) return null;  // applied at once, or open from before without a view
   const view = String(judge.view || '');
   return h('div', { class: 'judge' },
     h('p', { class: 'judge-head' },
@@ -63,7 +63,7 @@ function proposal(p, open) {
 export async function review(ctx) {
   ctx.title('Review');
   const body = h('div', null, skeleton(5, 'rows'));
-  ctx.main.append(pageHead('Review', 'Proposals the night judge has yet to decide, and anything that is failing.'), body);
+  ctx.main.append(pageHead('Review', 'Anything failing, and proposals still open from before changes were applied at once.'), body);
   let res;
   let nights = null;
   try {
@@ -81,12 +81,12 @@ export async function review(ctx) {
   const out = [];
 
   if (d.open.length) {
-    out.push(section(`${plural(d.open.length, 'proposal')} open`, h('span', { class: 'quiet', text: 'The judge decides these next night; you can decide one here first' }),
+    out.push(section(`${plural(d.open.length, 'proposal')} open`, h('span', { class: 'quiet', text: 'Left from before changes were applied at once; decide one here, or let it lapse' }),
       h('ul', { class: 'proposals' }, d.open.map((p) => proposal(p, true)))));
   } else {
     out.push(h('div', { class: 'state state--calm' },
       h('h2', { text: 'Nothing is open' }),
-      h('p', { text: 'Every proposal has been decided. New ones arrive after a night run; an open one lapses on its own if left.' })));
+      h('p', { text: 'Changes are applied at once and logged; the change log shows them, each undoable.' })));
   }
 
   const last = nights && nights.data.runs[0];

@@ -8,7 +8,7 @@
   5. The SessionStart client with the service down builds the note itself, claim and log included.
   6. The file (data/wake.md) keeps the newest hand-over, as before.
   7. Scoped to the folder: a project's own threads only there; dated threads from anywhere within a
-     week (overdue too, quiet ones too); the review queue only in memory-layer; due dates read from the text.
+     week (overdue too, quiet ones too); the night line only in memory-layer; due dates read from the text.
   8. The rules (how-we-work.md) come first, the whole stays under WAKE_MAX_CHARS (compact, then cut), the rules
      are saved as the last good copy, and the client sends that copy alone when the store can't be opened.
 Uses a throwaway data folder (data/wake-test). Needs Ollama (embeddings); no Claude calls.
@@ -169,9 +169,9 @@ check("a scratch folder: only what's due", "renew the garden permit" in scratch 
 moment_ids = [r["id"] for r in memory.latest_moments(con, limit=2)]
 memory.propose(con, "merge", {"keep": moment_ids[0][:8], "drop": moment_ids[1][:8]}, cites=moment_ids,
                reason="test", at=NOW)
-check("the review queue: in memory-layer", "proposal still open" in memory.session_wake_text(
-    con, "/srv/dev/memory-layer", at=NOW))
-check("...not in other projects", "proposal" not in shop and "proposal" not in scratch)
+check("an open proposal from before doesn't show, even in memory-layer (changes are applied at once)",
+      "proposal" not in memory.session_wake_text(con, "/srv/dev/memory-layer", at=NOW))
+check("...nor in other projects", "proposal" not in shop and "proposal" not in scratch)
 
 # 8. The rules, the size cap, the last good copy.
 from memory_layer import notes  # noqa: E402

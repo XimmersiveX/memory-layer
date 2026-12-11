@@ -78,41 +78,41 @@ def main() -> int:
 
     before = snapshot(con)
     dry = finder.run(con, folder=TX, dry_run=True, at=AT)
-    check("dry run proposes nothing", len(dry) == 2 and memory.count_open_reviews(con, at=AT) == 0, str(dry))
+    check("dry run changes nothing", len(dry) == 2 and snapshot(con) == before
+          and not con.execute("SELECT 1 FROM changes").fetchone(), str(dry))
 
     lines = finder.run(con, folder=TX, limit=1, at=AT)
-    check("limit holds the rest", sum(l.startswith("proposed") for l in lines) == 1
+    check("limit holds the rest", sum(l.startswith("applied") for l in lines) == 1
           and sum(l.startswith("held") for l in lines) == 1, str(lines))
     lines = finder.run(con, folder=TX, at=AT)
-    check("second run adds only the held one, silent on the open one",
-          len(lines) == 1 and lines[0].startswith("proposed"), str(lines))
-    check("finder changes nothing outside review", snapshot(con) == before)
+    check("second run applies only the held one", len(lines) == 1 and lines[0].startswith("applied"), str(lines))
 
-    rows = {json.loads(r["payload"])["drop"]: r for r in memory.open_reviews(con, at=AT)}
-    check("two proposals", len(rows) == 2)
-    a = json.loads(rows[m_a1]["payload"]) if m_a1 in rows else {}
-    check("keeps the moment covering the whole conversation", a.get("keep") == m_a2)
-    check("different writers named in the reason", "different models" in (rows.get(m_a1, {}) or {})["reason"])
-    b = json.loads(rows[m_b1]["payload"]) if m_b1 in rows else {}
-    check("wrap-up moment found through its code session", b.get("keep") == m_b2)
-    check("same writer not flagged", "different models" not in rows[m_b1]["reason"])
-    check("wake note says proposals wait", "proposal" in memory.wake_text(con, at=AT))
+    changes = {json.loads(r["payload"])["drop"]: (r, c) for r, c in (
+        (memory.resolve_review(con, c["review_id"]), c) for c in con.execute("SELECT * FROM changes"))}
+    check("two merges applied, each logged with its undo", len(changes) == 2
+          and all(r["status"] == "approved" and bool(json.loads(c["undo"])) for r, c in changes.values()))
+    check("the duplicate is retired behind the moment covering the whole conversation",
+          memory.get(con, m_a1)["superseded_by"] == m_a2)
+    check("different writers named in the reason", "different models" in changes[m_a1][0]["reason"])
+    check("wrap-up moment found through its code session", memory.get(con, m_b1)["superseded_by"] == m_b2)
+    check("same writer not flagged", "different models" not in changes[m_b1][0]["reason"])
+    check("nothing waits in a queue", memory.count_open_reviews(con, at=AT) == 0)
 
-    memory.decide_review(con, rows[m_a1]["id"], False, at=AT)
+    memory.undo_change(con, changes[m_a1][1]["id"], at=AT)
+    check("undo brings the retired moment back", memory.get(con, m_a1)["superseded_by"] is None)
     lines = finder.run(con, folder=TX, at=AT)
-    check("a rejected proposal is never proposed again, and not logged", lines == [], str(lines))
+    check("an undone merge is never made again, and not logged", lines == [], str(lines))
     lines = finder.run(con, folder=TX, limit=0, at=AT)
-    check("with no room, known proposals still aren't called held", lines == [], str(lines))
+    check("with no room, undone ones still aren't called held", lines == [], str(lines))
 
-    # F: the earlier part was wrapped up and then went on, so it has two moments; both are proposed.
+    # F: the earlier part was wrapped up and then went on, so it has two moments; both are merged.
     transcript("f1", ids[170:195]); transcript("f2", ids[170:200])
     m_f1w = moment(con, "wrap-2026-11-21T08:00", "F wrapped up", origin="wrap_up", code_session="f1")
     m_f1i = moment(con, "f1", "F went on after the wrap-up")
     m_f2 = moment(con, "f2", "All of F")
     finder.run(con, folder=TX, at=AT)
-    drops = {json.loads(r["payload"])["drop"] for r in memory.open_reviews(con, at=AT)
-             if json.loads(r["payload"])["keep"] == m_f2}
-    check("both moments of the earlier part are proposed for merging", drops == {m_f1w, m_f1i}, str(drops))
+    check("both moments of the earlier part are merged", memory.get(con, m_f1w)["superseded_by"] == m_f2
+          and memory.get(con, m_f1i)["superseded_by"] == m_f2)
 
     con.close()
     shutil.rmtree(TEST_DATA, ignore_errors=True)

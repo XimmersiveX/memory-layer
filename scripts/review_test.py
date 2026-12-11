@@ -115,7 +115,8 @@ def main() -> int:
           and 'with "The test garden is watered by hand."' in listing
           and "save 1 fact(s) from moment" in listing and "expires in 14 days" in listing)
     check("cites not in the action are listed", 'Cites: moment "Karpathy in 2026"' in listing)
-    check("wake note line", "6 proposals still open:** the night judge decides them" in memory.wake_text(con, at=LATER))
+    check("the wake note doesn't list open proposals (changes are applied at once)",
+          "proposal" not in memory.wake_text(con, at=LATER))
 
     # Approvals apply exactly their action.
     msg = memory.decide_review(con, p_merge[:8], True, note="yes", at=LATER)

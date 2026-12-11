@@ -2,17 +2,17 @@
 
   1. Ollama: on Windows, start the app the way the Start menu does if it isn't answering, and wait
      up to NIGHT_WAIT_OLLAMA_S seconds; on Linux it is a service, so only check.
-  2. Ingest: moments for sessions that ended without a wrap-up (memory_layer.ingest), and in the same
-     call the keep pass's facts, proposed for review (memory_layer/keep_pass.py). It stops cleanly
-     if Claude or Ollama can't answer, and leaves sessions still going for the next run.
-  3. The finder: review proposals (no language model), in what's left of FINDER_LIMIT a night.
+  2. Ingest, a catch-up for what the day worker missed: moments for sessions that ended without a
+     wrap-up (memory_layer.ingest), and in the same call the keep pass's facts, saved at once
+     (memory_layer/keep_pass.py). It stops cleanly if Claude or Ollama can't answer, and leaves sessions
+     still going for the next run.
+  3. The finder: exact merges of a resumed session's two moments (no language model), up to FINDER_LIMIT.
   3b. Repeats: if lessons were saved since the last check, one Claude call for lessons learned again
-     (memory_layer/repeats.py); `repeats_checked` in the record says up to when.
-  3c. The judge: one Claude call per open proposal not yet judged (memory_layer/judge.py, docs/judge.md);
-     each is approved or rejected, applied and logged, undoable from `review` (nothing
-     waits for the user).
-  3d. Still true? Old facts that hold how something stood, read against newer memories on the same subject
+     (memory_layer/repeats.py), linked at once; `repeats_checked` in the record says up to when.
+  3c. Still true? Old facts that hold how something stood, read against newer memories on the same subject
      (memory_layer/still_true.py, docs/sorting.md): stale ones rewritten or retired, logged and undoable.
+  Every change in 2-3c is applied at once, logged and undoable from `review` (docs/changes.md); nothing
+  waits for the user or a second call.
   4. The morning note: system/night.json, which the wake note shows as one line ("Last night: ..."), and
      a line in data/night_runs.jsonl.
 
@@ -95,11 +95,6 @@ def _repeats(con, since: str) -> str:
     return repeats.run(con, since)
 
 
-def _judge(con) -> dict:
-    from memory_layer import judge
-    return judge.run(con)
-
-
 def _still_true(con) -> dict:
     from memory_layer import still_true
     return still_true.run(con)
@@ -114,8 +109,13 @@ def _ingest_moments(con) -> dict:
         "ORDER BY updated")}
 
 
-def _review_ids(con) -> set:
-    return {r[0] for r in con.execute("SELECT id FROM review")}
+def _changes_since(con, last_finished: str, started: str) -> dict:
+    """Changes applied at once since the night before finished (the first night: since it started), by kind
+    (keep_pass, repeat, merge): the night line's count, the day worker's keep passes included."""
+    when = "c.at > ?" if last_finished else "c.at >= ?"
+    return {r[0]: r[1] for r in con.execute(
+        "SELECT r.kind, COUNT(*) FROM changes c JOIN review r ON r.id = c.review_id "
+        f"WHERE c.action = 'approved' AND {when} GROUP BY r.kind", (last_finished or started,))}
 
 
 def already_ran(today: str) -> bool:
@@ -148,7 +148,7 @@ def lock(path: Path | None = None, wait_s: float = 0, stale_hours: float = NIGHT
         path.unlink(missing_ok=True)
 
 
-def run(*, force=False, ollama=ensure_ollama, ingest=_ingest, finder=_finder, repeats=_repeats, judge=_judge,
+def run(*, force=False, ollama=ensure_ollama, ingest=_ingest, finder=_finder, repeats=_repeats,
         still_true=_still_true) -> dict:
     """The night's steps. The step functions can be swapped in tests. Returns the night's record."""
     started = memory.now()
@@ -162,7 +162,7 @@ def run(*, force=False, ollama=ensure_ollama, ingest=_ingest, finder=_finder, re
         last = memory.last_night()
         since = last.get("repeats_checked", "")  # none yet: every lesson is new
         con = memory.connect()
-        moments_before, reviews_before = _ingest_moments(con), _review_ids(con)
+        moments_before = _ingest_moments(con)
         con.close()
         problem = ollama()
         rec["steps"]["ollama"] = problem or "ok"
@@ -182,9 +182,8 @@ def run(*, force=False, ollama=ensure_ollama, ingest=_ingest, finder=_finder, re
                 rec["steps"]["ingest"] = rec["stopped"] = f"ingest failed: {e}"
         con = memory.connect()
         try:
-            room = max(0, FINDER_LIMIT - len(_review_ids(con) - reviews_before))  # the keep pass came first
             try:
-                rec["steps"]["finder"] = finder(con, room)
+                rec["steps"]["finder"] = finder(con, FINDER_LIMIT)
             except Exception as e:  # noqa: BLE001
                 rec["steps"]["finder"] = f"failed: {e}"
             checked, rec["repeats_checked"] = memory.now(), since  # if the step fails: read them again next night
@@ -193,13 +192,7 @@ def run(*, force=False, ollama=ensure_ollama, ingest=_ingest, finder=_finder, re
                 rec["repeats_checked"] = checked  # lessons saved during the step are read next night
             except Exception as e:  # noqa: BLE001
                 rec["steps"]["repeats"] = f"failed: {e}"
-            rec["proposals"] = len(_review_ids(con) - reviews_before)  # before the judge decides some
             try:
-                rec["judge"] = judge(con)
-                rec["steps"]["judge"] = "ok" if "stopped" not in rec["judge"] else f"stopped: {rec['judge']['stopped']}"
-            except Exception as e:  # noqa: BLE001
-                rec["steps"]["judge"] = f"failed: {e}"
-            try:  # after the judge: its proposals carry their view, so the judge never reads them
                 rec["still_true"] = still_true(con)
                 st = rec["still_true"]
                 rec["steps"]["still_true"] = "ok" if "stopped" not in st else f"stopped: {st['stopped']}"
@@ -208,6 +201,7 @@ def run(*, force=False, ollama=ensure_ollama, ingest=_ingest, finder=_finder, re
             now_moments = _ingest_moments(con)
             rec["new_moments"] = [t for (mid, upd), t in now_moments.items() if (mid, upd) not in moments_before]
             rec["finished"] = memory.now()
+            rec["changes"] = _changes_since(con, last.get("finished") or "", started)
             # What Claude was used for since the night before (the day worker's summaries, wrap-ups' checks, this
             # night), from the token log; the first night counts the day before it.
             rec["claude"] = thinker.usage(last.get("finished") or (datetime.fromisoformat(started) - timedelta(days=1)).isoformat(), rec["finished"])
@@ -221,7 +215,7 @@ def run(*, force=False, ollama=ensure_ollama, ingest=_ingest, finder=_finder, re
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="The night run: ingest, the finder, repeats, the judge, still-true, the morning note.")
+    ap = argparse.ArgumentParser(description="The night run: catch-up ingest, the finder, repeats, still-true, the morning note.")
     ap.add_argument("--force", action="store_true", help="run even if a run already finished today")
     a = ap.parse_args(argv)
     print(f"Night run, {datetime.now():%Y-%m-%d %H:%M}")

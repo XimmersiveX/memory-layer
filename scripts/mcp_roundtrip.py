@@ -407,14 +407,15 @@ async def main() -> int:
           and "already in context" not in unmarked and len(unmarked.splitlines()) == 1
           and "Jack decided to plant marigolds" in unmarked and rec_left == []
           and all("already in context" not in t and "Jack decided to plant marigolds" in t for t in not_marked.values())
-          # The review queue: listed, decided over MCP, the wake note line comes and goes.
+          # Proposals left from before: listed and decided over MCP; the wake note never lists them.
           and "`memory-review`" in instructions
-          and no_reviews.startswith("No open proposals.")
-          and "2 proposals still open" in wake_with and "still open" not in wake_after
-          and listed.startswith("Open proposals (2):") and "Would: keep moment \"Hooked  porch\"" in listed
+          and "Open proposals" not in no_reviews and "Changes in the last 7 days" in no_reviews
+          and "proposal" not in wake_with and "proposal" not in wake_after
+          and listed.startswith("Open proposals, from before changes were applied at once (2):")
+          and "Would: keep moment \"Hooked  porch\"" in listed
           and "Would: replace fact" in listed
           and "Merged: kept moment \"Hooked  porch\"" in decided and "Rejected: replace fact" in decided
-          and "Not decided: No proposal has id nothere1." in decided and "\n\nNo open proposals." in decided
+          and "Not decided: No proposal has id nothere1." in decided and "Open proposals" not in decided
           and merged == ids["Hooked  porch"] and tuple(dup_link) == ("duplicate",)
           and statuses == {merge_id: "approved/checked", other_id: "rejected/checked"}
           and "close to this session" not in shed_open

@@ -18,8 +18,8 @@ code change: `systemctl --user restart memory-service`.
 
 Overview (counts, the night's line, strength spread, activity over 45 days, what is about to go cold, most used,
 recent, which model wrote what), memories (facts and moments: filters, search, a page per memory with its
-strength curve, use log, links, replaced-by chain, source moment, writer model), threads, the review queue with
-the judge's view and what the judge changed, and notes (by project, rendered, with revision history).
+strength curve, use log, links, replaced-by chain, source moment, writer model), threads, what memory changed on its own
+(each undoable) and any proposal left open from before, and notes (by project, rendered, with revision history).
 It is the page to look at when the question is "what does memory know, how strong is it, what changed, what
 needs a yes or no". The page's files are in `memory_layer/dashboard_ui/`.
 
@@ -29,14 +29,14 @@ needs a yes or no". The page's files are in `memory_layer/dashboard_ui/`.
   or `notes.get` with a use, so looking at a memory doesn't make it stronger and doesn't fade it. A test
   checks that no strength, `last_used`, half-life or use row moves (`scripts/dashboard_test.py`).
 - **Reading never writes; two routes do.** Every GET only reads. The writes are `POST /ui/api/decide` (approve or
-  reject one open proposal) and `POST /ui/api/undo` (take back one of the judge's changes or a setting), both in
+  reject one open proposal) and `POST /ui/api/undo` (take back one change or a setting), both in
   `dashboard_write.py`, which calls `memory.decide_review` and `memory.undo_change`: the same code, checks and
   messages as the `review` tool, so a decision from the page is the same as one by asking Claude. `dashboard.py`
   itself never writes. Each write needs the sign-in cookie (or token), the CSRF value from `GET /ui/api/session` in
   an `X-CSRF` header, a JSON body and no foreign `Origin` (a page on another origin can't read the value). Memory
   refusing (already decided, no longer applies, already undone) is a 409 with the reason; Ollama down is a 503.
   The page asks twice: the choice, then what will happen written out and a confirm. **A decision made on the page
-  can't be undone from it** (`decide_review` logs no change); only the judge's changes and settings have an Undo.
+  can't be undone from it** (`decide_review` logs no change); only changes applied at once, sorts and settings have an Undo.
   The other POSTs are `/ui/login` and `/ui/logout`, which write a cookie.
 - **Never read:** embeddings, transcripts, the token. Transcripts are cold storage (`AGENTS.md`).
 - **Nothing inline, nothing from outside.** A strict Content-Security-Policy (scripts and styles only from

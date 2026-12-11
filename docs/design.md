@@ -29,7 +29,7 @@ in docs, thinking leaves them nowhere unless memory catches them.
 | Who writes a summary | **The model that had the session**, and every memory records which model wrote it | The one who was in the conversation tells it, not a second model reading the transcript. |
 | Summary style | **Conversation style:** first person, both sides, Claude's mistakes, about 150 words | `thinker.summary_style = "standard"` switches to a plain summary. |
 | Night thinking | **Claude via `claude -p`** on the user's subscription, isolated: no tools, MCP servers, hooks or transcript (`thinker.py`). The local model (`memory-qwen3-4b`, `ollama/`) stays as a switch (`thinker.backend = "local"`). | About 25k tokens a day. The local model blurred moments that Claude then had to fix. |
-| One read, one call | **One Claude call per read of the same input.** Anything that reads with `claude -p` asks for everything it needs from that read at once (the look back and the keep pass's facts: `summarize(..., facts=True)`). Checks done by code between calls (quotes against the transcript) stay apart. **The same model may judge its own kind's work:** a judgment rests on the past (sessions, logs, earlier decisions) and is checked by outcomes (undone changes, used pushes, repeated lessons). | Two calls on one transcript cost twice and can disagree. A second call of the same model buys little independence; outcomes are the real check (`docs/judge.md`). |
+| One read, one call | **One Claude call per read of the same input.** Anything that reads with `claude -p` asks for everything it needs from that read at once (the look back and the keep pass's facts: `summarize(..., facts=True)`). Checks done by code between calls (quotes against the transcript, duplicates) stay apart. **No second call judges the first:** the rule for what to keep goes in the call that writes, and outcomes check it (undone changes, used pushes, repeated lessons). | Two calls on one transcript cost twice and can disagree. On a replay, the writing call with the rule in its prompt kept 71% worth keeping against about 20% for write-then-judge; a second reader caught what the first was never told (`docs/changes.md`). |
 | Embeddings | **Local: `qwen3-embedding:0.6b`** via Ollama, with a query instruction in front of searches | Embedding means sending the text, so it stays on the machine. Best embedding model under 1 GB. The instruction cut generic hits from 36 of 89 searches to 2 (`docs/search-and-push.md`). |
 | Search | **Compared against every memory** (numpy); warm memories ranked by match, strength only decides warm or cold. **Embeddings only, no keyword search.** | Milliseconds at this scale; `sqlite-vec` if memory gets very large. Merging BM25 keyword hits by rank fusion lost 204 pushes and gained 16 in a replay of 817 messages. |
 | Layered recall | **`recall` returns short lines; `moments` returns the full moment** | Keeps memory from flooding the context. Borrowed from claude-mem. |
@@ -41,7 +41,7 @@ in docs, thinking leaves them nowhere unless memory catches them.
 | The wake note | **A SessionStart hook sends every session the rules (how-we-work) and a wake note about its folder**: its last session, the hand-over if it is the first session there since, its threads, what's due (`docs/wake-and-rules.md`) | Memory in front of Claude without a tool call. |
 | Capture | **Hooks**: the Stop/SessionEnd hook sends every session's new lines to the service's `/turns`, which keeps one converted copy per session in `memory/transcripts/`; a PreToolUse hook tells `wrap_up`, `remember` and `recall` which session called them; the worker makes a moment for each stretch not wrapped up (`docs/service.md`, `docs/stretches.md`) | Nothing lost even if Claude saves nothing. |
 | Automatic recall | **A hook searches on every message** and pushes up to `push.max` (3) memories: facts at 0.65+, moments at 0.71+ | Cut-offs set by replaying labelled pushes (`docs/search-and-push.md`). |
-| Curator safety | **The night judge decides every proposal and applies it, logged and undoable; nothing waits for the user** (`docs/judge.md`). A fact a keep pass saved goes cold on undo, never deleted. Settings don't tune themselves (`docs/settings.md`). | Replayed on 55 proposals the user had decided, the judge agreed on 52; the other 3 went the safe way. Unchecked small-model output was mostly noise; Claude's judgment is not. Nothing deleted, every change logged and undoable, the log read weekly. |
+| Curator safety | **What memory changes on its own is applied at once, logged and undoable; nothing waits for the user** (`docs/changes.md`). A fact a keep pass saved goes cold on undo, never deleted. Settings don't tune themselves (`docs/settings.md`). | Unchecked small-model output was mostly noise; Claude's, with the rule in its prompt, is not. Nothing deleted, every change logged and undoable, the log read weekly. |
 | Fading | **Memories fade and go cold; nothing is deleted** while the layer is being built (section 3) | Real deletion is a later, deliberate step. |
 | One mind, kept whole | **One living data root**, the only one any session reads or writes. Copies are frozen backups nothing points at; a restore replaces, never merges; every copy off the machine is encrypted. `scripts/snapshot_stores.py <dest>` copies every store through SQLite's backup API and checks it. | The memory holds private things, other people's included, and must survive a dead drive without ever becoming two memories. |
 | Ollama | **Runs only the embedding model,** one shared copy that stays loaded for the hooks and every session's server (`embeddings.keep_alive`) | Loading the model inside each process is too slow for a hook. **Fallback:** llama.cpp's `llama-server` (the engine inside Ollama) loading the same GGUF file; the change is `embed()` in `memory.py`. A model reported about 3 points better (Jina v5-text-small) is non-commercial and would mean re-embedding everything. |
@@ -79,7 +79,7 @@ Memory should work like a mind, not a log:
 - **Not everything can be kept.** Use, links and being marked meaningful make a memory stronger; time
   weakens it.
 - **The night run is the dream state:** it reviews the day's sessions, links and merges, and lets weak
-  memories fade (`docs/daily-use.md`, "The night"; `docs/judge.md`).
+  memories fade (`docs/daily-use.md`, "The night"; `docs/changes.md`).
 - **Fading means quieter, not gone.**
 
 ### Three layers: core, anchored core, lived memory (principle)
@@ -125,13 +125,14 @@ Principles to design toward:
     └─ Stop/SessionEnd: archive_transcript ─────┘      ├── library/store.db   sources
                          └── /turns ──────────────────┴── memory/transcripts/<session id>.jsonl
                                                           embeddings: Ollama, qwen3-embedding
- memory-worker timer, every 10 min: a moment for each stretch not wrapped up (claude -p)
- memory-night timer: catch-up ingest, the finder, repeats, the keep pass, the judge, the still-true pass,
-    the morning line; the judge decides every proposal, logged and undoable
+ memory-worker timer, every 10 min: for each stretch not wrapped up, one claude -p call writes its
+    moment and the facts worth keeping, saved at once
+ memory-night timer: catch-up ingest, the finder, repeats, the still-true pass, the morning line;
+    every change applied at once, logged and undoable (docs/changes.md)
 ```
 
 Each part: `docs/plugin.md` (the client), `docs/service.md` (the service, hooks and transcripts),
-`docs/search-and-push.md`, `docs/stretches.md` (capture), `docs/wake-and-rules.md`, `docs/judge.md`,
+`docs/search-and-push.md`, `docs/stretches.md` (capture), `docs/wake-and-rules.md`, `docs/changes.md`,
 `docs/sorting.md` and `docs/daily-use.md` (the night), `docs/spaces-split.md` (the data root),
 `docs/settings.md`, `docs/dashboard.md`, `docs/one-store.md`.
 

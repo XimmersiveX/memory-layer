@@ -112,33 +112,33 @@ groups = [
 ]
 out = repeats.run(con, since, ask=ask_with(groups))
 check("one call, and the new lessons are marked new", len(asked) == 1 and "NEW LESSONS\n" + short(g) in asked[0])
-props = memory.open_reviews(con)
-check("only the real group is proposed", out == "1 proposed (1 found)" or out == "1 proposed", out)
-check("the proposal is a repeat of the three", len(props) == 1 and props[0]["kind"] == "repeat"
-      and set(json.loads(props[0]["payload"])["lessons"]) == {e, f, g}, str([dict(p) for p in props]))
-shown = memory.format_review(con, props[0])
-check("the review shows what approving does", "Then Claude puts a stronger fix in place" in shown, shown)
-msg = memory.decide_review(con, props[0]["id"], True)
-check("approving links every two of them", memory.linked_repeats(con, [e, f, g]), msg)
-check("the reply says to escalate", "isn't sticking" in msg, msg)
+check("only the real group is linked", out == "1 linked (1 found)" or out == "1 linked", out)
+check("linked at once: every two of the three", memory.linked_repeats(con, [e, f, g]))
+change = con.execute("SELECT c.* FROM changes c JOIN review r ON r.id = c.review_id WHERE r.kind='repeat'").fetchone()
+check("the link is logged with its undo", change is not None and change["action"] == "approved"
+      and any("unlink" in step for step in json.loads(change["undo"])))
+fix = [t for t in memory.list_threads(con) if t["text"].startswith("Put a stronger fix in place")]
+check("a thread asks a live session for the stronger fix", len(fix) == 1 and "checking memory first" in fix[0]["text"],
+      str([t["text"] for t in fix]))
+check("nothing waits in a queue", memory.count_open_reviews(con) == 0)
 again = repeats.run(con, since, ask=ask_with(groups[:1]))
-check("a linked group isn't proposed again", again == "0 proposed (0 found)" or again.startswith("0 proposed"), again)
+check("a linked group isn't linked again", again.startswith("0 linked"), again)
 
 h, _ = save(con, "I restated a project's status in my own short words; the hand-over's words were right.", "s-7")
 i, _ = save(con, "I called a feature unbuilt from a shortened reading of the hand-over.", "s-8")
 grp = [{"lessons": [short(h), short(i)], "mistake": "restating status in my own words"}]
 repeats.run(con, since, ask=ask_with(grp))
-rid = next(p["id"] for p in memory.open_reviews(con) if p["kind"] == "repeat")
-memory.decide_review(con, rid, False, note="different mistakes")
-check("a rejected group isn't proposed again", repeats.run(con, since, ask=ask_with(grp)).startswith("0 proposed"))
+cid = con.execute("SELECT c.id FROM changes c JOIN review r ON r.id = c.review_id WHERE r.kind='repeat' "
+                  "ORDER BY c.at DESC, c.rowid DESC LIMIT 1").fetchone()[0]
+memory.undo_change(con, cid, note="different mistakes")
+check("undo takes the link back", not memory.linked_repeats(con, [h, i]))
+check("an undone group isn't linked again", repeats.run(con, since, ask=ask_with(grp)).startswith("0 linked"))
 many = [{"lessons": [short(x), short(y)], "mistake": f"mistake {n}"}
         for n, (x, y) in enumerate([(g, a), (g, b), (g, c1), (g, d), (h, a), (h, b), (h, c1)])]  # new + earlier; d isn't a lesson
-ids_before = {p["id"] for p in memory.open_reviews(con)}
 capped = repeats.run(con, since, ask=ask_with(many), limit=5)
 first = repeats.run(con, "", ask=ask_with(many), limit=5)
-check("a later night proposes at most the cap; the first night, all", capped.startswith("5 proposed")
-      and first.startswith("1 proposed") and len({p["id"] for p in memory.open_reviews(con)} - ids_before) == 6,
-      f"{capped} / {first}")
+check("a later night links at most the cap; the first night, all", capped.startswith("5 linked")
+      and first.startswith("1 linked"), f"{capped} / {first}")
 con.close()
 
 # 3. The night run hands the step the last check's time and records the new one.
@@ -147,7 +147,7 @@ seen = []
 
 def repeats_ok(con, since):
     seen.append(since)
-    return "0 proposed"
+    return "0 linked"
 
 
 def repeats_broken(con, since):
@@ -155,9 +155,9 @@ def repeats_broken(con, since):
     raise RuntimeError("not signed in (test)")
 
 
-quiet = dict(ollama=lambda: "", ingest=lambda: (True, "", []), finder=lambda con, n: [], judge=lambda con: {})
+quiet = dict(ollama=lambda: "", ingest=lambda: (True, "", []), finder=lambda con, n: [])
 first = night.run(force=True, repeats=repeats_ok, **quiet)
-check("first night: every lesson is new", seen == [""] and first["steps"]["repeats"] == "0 proposed", str(seen))
+check("first night: every lesson is new", seen == [""] and first["steps"]["repeats"] == "0 linked", str(seen))
 second = night.run(force=True, repeats=repeats_ok, **quiet)
 check("next night starts from the last check", seen[-1] == first["repeats_checked"], str(seen))
 broken = night.run(force=True, repeats=repeats_broken, **quiet)

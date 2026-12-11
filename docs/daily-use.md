@@ -19,7 +19,7 @@ safely (SQLite's backup API, then `integrity_check`); a file-level copy of the r
 - **Every session starts with the rules and the wake note** (`docs/wake-and-rules.md`): first how-we-work,
   then what memory holds about the folder the session opens in: its last session, the hand-over the last
   wrap-up there left (only for the first session opened in that folder since), its open threads, and dated
-  threads due within a week from any project; in memory-layer also last night's run and any proposal still open.
+  threads due within a week from any project; in memory-layer also last night's run.
   Another project's news comes when asked for. It's a snapshot as of the last wrap-up or ingest.
 - **Every session is saved.** After each reply and when a session ends, the session's new lines go to the
   memory service, converted and with secrets redacted on this machine first; the service keeps one copy
@@ -34,7 +34,8 @@ safely (SQLite's backup API, then `integrity_check`); a file-level copy of the r
   (`remember`).
 - **A moment for every stretch of work.** The day worker (every 10 minutes) writes a first-person moment
   for each stretch of a session that wasn't wrapped up, once it has been quiet 30 minutes or the session
-  ended (`docs/stretches.md`). Its facts go to review, where the night judge decides them.
+  ended (`docs/stretches.md`). The same call writes the facts worth keeping, under the rule for what
+  belongs in memory, and they are saved at once, logged and undoable (`docs/changes.md`).
 - **Memories fade** when unused and come back when used. Nothing is deleted. The kind of fact sets the
   starting pace: lessons and corrections fade slowest (90 days), decisions and plain facts 15, plans and
   done news 5. What keeps coming up stays strong; once it stops, even the most-used memory goes quiet in
@@ -52,8 +53,8 @@ safely (SQLite's backup API, then `integrity_check`); a file-level copy of the r
   project's own open work stays in its hand-over, not in threads.
 - **"What do you remember about X?"** A search of warm memories. If something should be known and isn't
   found ("we talked about this before"), Claude searches cold memories too (`recall` with `jog`).
-- **"Review memory"** goes over what the night judge decided (each undoable; nothing waits for you) and any
-  proposal still open.
+- **"Review memory"** goes over what memory changed on its own lately: facts kept from stretches, lessons
+  linked, merges, stale facts sorted (each undoable; nothing waits for you).
 
 ## The habits
 
@@ -107,13 +108,13 @@ logged and undoable). Two can only be set by hand: the night's program and the e
 
 `python -m memory_layer.night` (`memory_layer/night.py`) runs at 03:00 from the systemd user timer
 `memory-night` (`scripts/night/`, installed by `install-units.sh`). In order: check Ollama, ingest (a
-catch-up for anything the day worker didn't get to, with the keep pass's facts proposed for review), the
-finder (no language model; it finds a resumed session's two moments and proposes merging them), repeats
-(lessons learned again), the judge (`docs/judge.md`: it decides every proposal and applies it, undoable with
-`review(undo=[id])`), still-true (`docs/sorting.md`: old facts that hold how something stood, read against
-newer memories; stale ones of Claude's sorted, undoable, the user's proposed), then the morning line:
+catch-up for anything the day worker didn't get to, with the keep pass's facts saved), the finder (no
+language model; it finds a resumed session's two moments and merges them), repeats (lessons learned again,
+linked), still-true (`docs/sorting.md`: old facts that hold how something stood, read against
+newer memories; stale ones sorted, undoable), then the morning line:
 `system/night.json`, shown in the wake note as "**Last night (...):** ...", and a line in
-`system/night_runs.jsonl`.
+`system/night_runs.jsonl`. Every change is applied at once, logged and undoable with `review(undo=[id])`
+(`docs/changes.md`).
 
 - **Once a night:** a run that finished today isn't repeated (`--force` runs anyway); `system/night.lock`
   keeps a hand run and the timer from overlapping. The timer doesn't catch up at boot, so it never competes
