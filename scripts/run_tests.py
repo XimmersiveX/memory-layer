@@ -14,7 +14,7 @@ import time
 from pathlib import Path
 
 TESTS = ["smoke_test", "strength_test", "mcp_roundtrip", "two_process_test", "transcript_test",
-         "review_test", "finder_test", "night_test", "keep_pass_test",
+         "review_test", "finder_test", "night_test", "keep_pass_test", "one_step_test",
          "repeats_test", "session_test", "passages_test", "service_test", "turns_test", "wake_test", "notes_test", "notes_import_test", "note_files_test", "settings_test", "check_replay_test", "skills_test", "invariants_test", "sorting_test", "still_true_test", "dashboard_test"]
 
 

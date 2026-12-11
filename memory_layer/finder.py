@@ -108,7 +108,7 @@ def run(con, *, folder: Path = ARCHIVE, limit: int = FINDER_LIMIT, dry_run: bool
             lines.append(f"would apply {c['kind']}: {label}")
             continue
         if made >= limit:
-            if memory.proposed_before(con, c["kind"], c["action"]):  # undone or no longer applying: nothing to say
+            if memory.made_before(con, c["kind"], c["action"]):  # made, undone or no longer applying: nothing to say
                 continue
             lines.append(f"held for a later night (limit {limit}): {label}")
             continue

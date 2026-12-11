@@ -170,7 +170,7 @@ MIN_STRETCH_CHARS = 4000  # a later stretch with less new dialogue than this mak
 # ---------- the night run and the finder (memory_layer/night.py, finder.py) ----------
 NIGHT_LOCK_STALE_HOURS = 12  # a lock this old is a crash's; a catch-up night can run for hours, the timer once a day
 NIGHT_WAIT_OLLAMA_S = 60     # how long the night waits for Ollama it started (Windows)
-FINDER_LIMIT = 5             # new proposals a night (or a finder run), the keep pass's counted first; GBrain caps at five
+FINDER_LIMIT = 5             # merges applied a night (or a finder run); GBrain caps at five
 RESUMED_MIN_SHARED = 20      # shared messages before two transcripts count as one conversation
 RESUMED_MIN_CONTAINED = 0.8  # ...and the shorter one's share of its messages found in the longer one
 # The still-true pass (memory_layer/still_true.py, docs/sorting.md; on a replay, settling memories

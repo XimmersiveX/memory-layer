@@ -179,12 +179,33 @@ def writer_for(sess, thinker: str, override: str | None = None) -> str:
     return override or sess.main_model() or CLAUDE_MODEL
 
 
-def project_of(con, sess) -> tuple[str, bool]:
-    """The session's project (its folder's name, as notes name projects) and whether it keeps its own notes:
-    then nothing about it goes in memory (summarize.facts_prompt)."""
-    name = Path(sess.cwd).name if sess.cwd else ""
-    has = bool(name) and con.execute("SELECT 1 FROM notes WHERE project=? LIMIT 1", (name,)).fetchone() is not None
-    return name, has
+def _worktree_main(folder: Path) -> str:
+    """The main checkout's folder name when `folder` is a git worktree (its .git is a file pointing into
+    <main>/.git/worktrees/), else ''. Read from the file, not git: the folder may be gone by ingest."""
+    try:
+        line = (folder / ".git").read_text().strip() if (folder / ".git").is_file() else ""
+    except OSError:
+        return ""
+    gitdir = Path(line.removeprefix("gitdir:").strip()) if line.startswith("gitdir:") else None
+    return gitdir.parents[2].name if gitdir and gitdir.parent.name == "worktrees" else ""
+
+
+def session_project(con, sess) -> tuple[str, bool]:
+    """The session's project and whether it keeps its own notes: then nothing about it goes in memory
+    (summarize.facts_prompt). Notes name a project by its folder; a session in a subfolder or a git worktree
+    belongs to the nearest folder up (or the worktree's main checkout) that has notes. With none, the
+    session's own folder name."""
+    if not sess.cwd:
+        return "", False
+    with_notes = {r[0] for r in con.execute("SELECT DISTINCT project FROM notes WHERE removed IS NULL")}
+    here, home = Path(sess.cwd), Path.home()
+    for folder in (here, *here.parents):
+        if folder == home:
+            break
+        for name in (folder.name, _worktree_main(folder)):
+            if name in with_notes:
+                return name, True
+    return here.name, False
 
 
 def keep_pass_line(con, sess, facts, mid, writer) -> tuple[bool, str]:
@@ -194,7 +215,7 @@ def keep_pass_line(con, sess, facts, mid, writer) -> tuple[bool, str]:
     call's answer). One change per stretch: `sess` is the stretch the facts come from, `mid` its moment; a
     keep pass for that moment already means it was done."""
     from memory_layer import keep_pass
-    if con.execute("SELECT 1 FROM review WHERE kind='keep_pass' AND json_extract(payload, '$.moment')=?",
+    if con.execute("SELECT 1 FROM review WHERE kind='keep_pass' AND status != 'failed' AND json_extract(payload, '$.moment')=?",
                    (mid,)).fetchone():
         return True, "keep pass: already done for this part"
     try:
@@ -277,7 +298,7 @@ def _main(argv=None) -> int:
         if going and segments:
             segments.pop()  # the last stretch is still going: it waits until it has been quiet STRETCH_GAP_MINUTES
         writer = writer_for(sess, args.thinker, args.model)
-        project, has_notes = project_of(con, sess)
+        project, has_notes = session_project(con, sess)
         for a, b in segments:
             part = stretch_part(sess, a, b)
             ptext = to_text(part)

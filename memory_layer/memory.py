@@ -37,7 +37,7 @@ from memory_layer import data_root, settings
 from memory_layer.config import (COLD_BELOW, DATA_DIR, DATA_DIR_EXPLICIT, MEMORY_DB, SYSTEM_DIR, DUPLICATE_SIMILARITY, EMBED_MODEL, HALF_LIFE,
                                   HALF_LIFE_CAP, HALF_LIFE_STRETCH, KIND_HALF_LIFE, MEANINGFUL_HALF_LIFE,
                                   MEANINGFUL_HALF_LIFE_CAP, OLLAMA_URL, QUERY_INSTRUCTION, SEARCH_LOG,
-                                  THREAD_HALF_LIFE, USE_BOOST,
+                                  SAME_SESSION_DUPLICATE_SIMILARITY, THREAD_HALF_LIFE, USE_BOOST,
                                   USE_MIN_SCORE, USES_PER_SEARCH)
 from memory_layer.config import NEAR_DECISION_SCORE, NEAR_FACTS, NEAR_FACT_SCORE, NEAR_THREADS, NEAR_THREAD_SCORE, NIGHT_SHOWN_HOURS, REVIEW_DAYS, REVIEW_MAX_FACTS, SHORT_ID, WAKE_LINE, WAKE_MOMENTS, WAKE_THREADS  # noqa: E402
 from memory_layer.config import USER_NAME, as_user, WAKE_DUE_DAYS, WAKE_DUE_THREADS, WAKE_HERE_THREADS, WAKE_HOME_PROJECT, WAKE_LEFT_OPEN  # noqa: E402
@@ -64,7 +64,7 @@ CREATE TABLE IF NOT EXISTS memories (
     superseded_by  TEXT,
     source_id      TEXT,                   -- facts: the moment they came from
     session_id     TEXT,                   -- ingest: Code session id; wrap_up: the Code session id, or chat-<time> / wrap-<time> in older rows; remember: Code session id
-    origin         TEXT NOT NULL,          -- wrap_up / remember / ingest / rewrite / migrated / edited (one old row) / review (an approved proposal)
+    origin         TEXT NOT NULL,          -- wrap_up / remember / ingest / rewrite / migrated / edited (one old row) / review (an approved proposal) / keep_pass (saved from a stretch)
     embedding      BLOB NOT NULL,          -- float32, normalized
     created        TEXT NOT NULL,
     updated        TEXT NOT NULL,
@@ -101,7 +101,7 @@ CREATE TABLE IF NOT EXISTS review (
     id      TEXT PRIMARY KEY,
     kind    TEXT NOT NULL,                 -- merge / thread_closure / contradiction / keep_pass (REVIEW_KINDS)
     payload TEXT NOT NULL,                 -- JSON: the action an approval applies
-    status  TEXT NOT NULL DEFAULT 'open',  -- open / approved / rejected / expired
+    status  TEXT NOT NULL DEFAULT 'open',  -- open / approved / rejected / expired / failed (apply_now crashed: tried again)
     created TEXT NOT NULL,
     cites   TEXT,                          -- JSON list of the memory and thread ids it rests on
     reason  TEXT,                          -- why it was proposed, one or two sentences
@@ -508,6 +508,13 @@ def _conflicts(new, old) -> bool:
     return bool(new and old and new != old)
 
 
+def from_stretch_of(fact, origin: str, session_id) -> bool:
+    """Whether a wrap-up is meeting a fact its own session's stretch already saved: then a rewording at
+    SAME_SESSION_DUPLICATE_SIMILARITY counts as the same fact (docs/stretches.md)."""
+    return origin == "wrap_up" and bool(session_id) and fact["session_id"] == session_id \
+        and fact["origin"] == "keep_pass"
+
+
 def add_or_reinforce(con, text: str, *, who=None, status=None, tier="", source_id=None,
                      session_id=None, origin="remember", meaningful=False, at=None, model=None, model_from=None,
                      vec=None):
@@ -516,7 +523,8 @@ def add_or_reinforce(con, text: str, *, who=None, status=None, tier="", source_i
     If a fact that isn't superseded, warm or cold, has cosine similarity >= DUPLICATE_SIMILARITY and
     its who/status don't conflict with the new ones, that fact gets a use (how='reinforce') and nothing
     new is stored. A cold one comes back warm that way, with its history, rather than getting a second
-    copy beside it. A who/status conflict usually means an update ("planned"
+    copy beside it. A wrap-up meeting a fact its session's stretch saved uses the lower
+    SAME_SESSION_DUPLICATE_SIMILARITY (from_stretch_of). A who/status conflict usually means an update ("planned"
     -> "decided"), so it is stored as a new fact for the curator to check.
 
     meaningful=True marks the stored (or reinforced) fact as meaningful: it fades very slowly.
@@ -529,8 +537,11 @@ def add_or_reinforce(con, text: str, *, who=None, status=None, tier="", source_i
     who, status = _clean(who, WHO), _clean(status, STATUS)
     live = _live_facts(con)
     for sim, r in _rank(live, vec, len(live)):
-        if sim < DUPLICATE_SIMILARITY:
-            break
+        if sim < DUPLICATE_SIMILARITY and not (sim >= SAME_SESSION_DUPLICATE_SIMILARITY
+                                               and from_stretch_of(r, origin, session_id)):
+            if sim < SAME_SESSION_DUPLICATE_SIMILARITY:
+                break
+            continue
         if not _conflicts(who, r["who"]) and not _conflicts(status, r["status"]):
             use(con, r["id"], "reinforce", at=at, score=sim)
             if meaningful:
@@ -1309,13 +1320,19 @@ def propose(con, kind: str, action: dict, *, cites=(), reason="", source="finder
     old = _known_proposal(con, kind, payload)
     if old:
         return old, False
-    full = [_resolve_cite(con, c) for c in cites]
+    rid = _record(con, kind, action, cites=cites, reason=reason, source=source, at=at)
+    con.commit()
+    return rid, True
+
+
+def _record(con, kind: str, action: dict, *, cites, reason, source, at) -> str:
+    """Insert one open review row for a checked action, uncommitted: its id."""
     rid = uuid.uuid4().hex
     con.execute("INSERT INTO review (id, kind, payload, status, created, cites, reason, source) "
                 "VALUES (?, ?, ?, 'open', ?, ?, ?, ?)",
-                (rid, kind, payload, at or now(), json.dumps(full), (reason or "").strip(), source))
-    con.commit()
-    return rid, True
+                (rid, kind, _payload(action), at or now(), json.dumps([_resolve_cite(con, c) for c in cites]),
+                 (reason or "").strip(), source))
+    return rid
 
 
 def _payload(action: dict) -> str:
@@ -1328,9 +1345,24 @@ def _known_proposal(con, kind: str, payload: str) -> str | None:
     return row["id"] if row else None
 
 
-def proposed_before(con, kind: str, action: dict) -> str | None:
-    """The id of the same proposal if it is open or was rejected (propose wouldn't add it again)."""
-    return _known_proposal(con, kind, _payload(_check_action(con, kind, action)))
+def made_before(con, kind: str, action: dict) -> bool:
+    """Whether apply_now would pass this change by: made, refused or undone before (any row but an expired
+    or failed one), or no longer applying. A repeat is the same change when it links the same lessons, whatever the
+    mistake is called that night (_check_action stores them sorted)."""
+    try:
+        action = _check_action(con, kind, action)
+    except ValueError:
+        return True
+    return _made_before(con, kind, action)
+
+
+def _made_before(con, kind: str, action: dict) -> bool:
+    if kind == "repeat":
+        return con.execute("SELECT 1 FROM review WHERE kind='repeat' AND status NOT IN ('expired', 'failed') "
+                           "AND json_extract(payload, '$.lessons') = json(?)",
+                           (json.dumps(action["lessons"]),)).fetchone() is not None
+    return con.execute("SELECT 1 FROM review WHERE kind=? AND payload=? AND status NOT IN ('expired', 'failed')",
+                       (kind, _payload(action))).fetchone() is not None
 
 
 def _review_cutoff(at) -> str:
@@ -1457,7 +1489,8 @@ def _apply(con, r, at) -> tuple[str, list[dict]]:
         for f, vec in zip(a["facts"], vecs):
             fid, existing, sim = add_or_reinforce(
                 con, f["text"], who=f["who"], status=f["status"], tier=f["tier"], meaningful=f["meaningful"],
-                source_id=m["id"] if m else None, session_id=said["session_id"] if said else None, origin="review",
+                source_id=m["id"] if m else None, session_id=said["session_id"] if said else None,
+                origin="keep_pass" if r["source"] == "keep_pass" else "review",
                 at=at, model=a.get("model"), model_from="stated" if a.get("model") else None, vec=vec)
             if fid not in seen:  # only the first touch: a later one in this pass would restore what it made
                 seen.add(fid)
@@ -1524,31 +1557,30 @@ FIX_PROJECT = WAKE_HOME_PROJECT  # where a repeat's fix thread shows: the night 
 
 def apply_now(con, kind: str, action: dict, *, why: str, source: str, model=None, cites=(), at=None) -> str | None:
     """Record one change and apply it at once, logged in `changes` with its undo. None if the same change was
-    made or undone before (the night runs every night; an undone one stays undone). ValueError if it no
-    longer applies (a memory it names was replaced since): nothing is recorded. If applying it fails anyway,
-    it is recorded as rejected, with that reason. A repeat also opens a thread for the stronger fix a live
-    session puts in place."""
+    made or undone before (the night runs every night; an undone one stays undone). Raises ValueError, with
+    nothing recorded, if it no longer applies (a memory it names was replaced since). Any failure while
+    applying is raised too, its row marked `failed`, so a later try can make it. A repeat also opens a
+    thread for the stronger fix a live session puts in place."""
     at = at or now()
     action = _check_action(con, kind, action)  # ValueError if it no longer applies: nothing is recorded
-    if con.execute("SELECT 1 FROM review WHERE kind=? AND payload=? AND status != 'expired'",
-                   (kind, _payload(action))).fetchone():
+    if _made_before(con, kind, action):
         return None  # made, refused or undone before: never twice
-    rid, _ = propose(con, kind, action, cites=cites, reason=why, source=source, at=at)
-    a = json.loads(con.execute("SELECT payload FROM review WHERE id=?", (rid,)).fetchone()[0])
-    what = _would(con, kind, a)
-    note = f"applied at once by {source}"
+    what = _would(con, kind, action)
+    rid = _record(con, kind, action, cites=cites, reason=why, source=source, at=at)
     try:
-        msg, undo = _decide(con, rid, True, note=note, at=at)
-        action_done = "approved"
-    except ValueError as e:
-        msg, undo = _decide(con, rid, False, note=f"{note}: no longer applies ({e})", at=at)
-        action_done, why = "rejected", f"no longer applies: {e}"
+        msg, undo = _decide(con, rid, True, note=f"applied at once by {source}", at=at)
+    except Exception as e:  # Ollama or the disk failed mid-way: marked failed, so a later try can make it
+        con.rollback()
+        con.execute("UPDATE review SET status='failed', decided=?, note=? WHERE id=?",
+                    (at, f"failed while applying: {type(e).__name__}: {e}", rid))  # _decide may have committed it
+        con.commit()
+        raise
     # logged at once: nothing after this can leave an applied change without its undo
-    cid = _log_change(con, at, rid, action_done, what, why, model, undo)
+    cid = _log_change(con, at, rid, "approved", what, why, model, undo)
     con.commit()
-    if action_done == "approved" and kind == "repeat":
+    if kind == "repeat":
         # The fix is made by a live session: the thread shows in memory-layer's wake note, beside the night line.
-        tid, existing, _ = open_thread(con, f"Put a stronger fix in place for a mistake made again: {a['mistake']}.",
+        tid, existing, _ = open_thread(con, f"Put a stronger fix in place for a mistake made again: {action['mistake']}.",
                                        project=FIX_PROJECT, origin=source, at=at)
         if existing is None:
             con.execute("UPDATE changes SET undo=? WHERE id=?", (json.dumps(undo + [{"drop_thread": tid}]), cid))
@@ -1868,7 +1900,7 @@ def _handover_lines(h, last) -> list[str]:
     return lines + [""]
 
 
-def _queue_lines(con, at) -> list[str]:
+def _queue_lines(at) -> list[str]:
     """The night run's line."""
     lines = []
     night = _night_record(at)
@@ -1893,7 +1925,7 @@ def wake_text(con, at=None) -> str:
     h = next((r for r in latest_moments(con, limit=50) if json.loads(r["details"] or "{}").get("next_session")), None)
     if h is not None:
         lines += _handover_lines(h, latest[0] if latest else None)
-    lines += _queue_lines(con, at)
+    lines += _queue_lines(at)
     if len(latest) > 1:
         lines.append("**Before that:**")
         lines += [f"- {moment_started(r):%Y-%m-%d %H:%M} ({_where(r)}): {r['title']}" for r in latest[1:]]
@@ -1928,7 +1960,7 @@ def session_wake_text(con, folder: str, *, last=_UNSET, handover=None, at=None, 
     if handover is not None:
         lines += _handover_lines(handover, last)
     if key == WAKE_HOME_PROJECT:
-        lines += _queue_lines(con, at)
+        lines += _queue_lines(at)
     due = due_threads(con, at)[:WAKE_DUE_THREADS]
     today = _parse(at).strftime("%Y-%m-%d")
     if due:

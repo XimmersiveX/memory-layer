@@ -19,7 +19,13 @@ The keep pass is the one that writes new facts. Its quality comes from the writi
 skill file, so sessions and the stretch step follow one rule), and code tells it whether the session's
 project keeps its own notes, in which case nothing about that project goes in memory. Code then drops any
 fact whose quote isn't in the transcript, any memory already holds, and any the session saved itself
-(`keep_pass.check`).
+(`keep_pass.check`). The project is the session's folder, or the nearest folder up (or a git worktree's
+main checkout) that has notes (`ingest.session_project`).
+
+`memory.apply_now` makes each change: one row in `review`, decided at once, and one in `changes` with its
+undo. The same change is never made twice: a row for it in any status but `expired` or `failed` means it was
+made, refused or undone (`made_before`; a repeat is the same when it links the same lessons). A change that
+crashes while applying (Ollama down) is marked `failed` and made on a later try.
 
 ## Why no second call
 

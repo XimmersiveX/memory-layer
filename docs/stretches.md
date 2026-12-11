@@ -87,6 +87,8 @@ already written for the part before it (8 of 131 wrap-ups came after a 30-minute
   later stretches' ones: each stays, superseded by the wrap-up and linked (`rewrites`); a wrap-up's,
   rewritten or edited moment is never touched.
 - The wrap-up takes the first moment's strength and date. Facts the stretches already saved stay; a wrap-up
-  fact at 0.92 or more like one of them strengthens it instead of adding a copy. The reply says how many
+  fact at 0.80 or more like one of them (`SAME_SESSION_DUPLICATE_SIMILARITY`: the same session rewording
+  itself; `memory.from_stretch_of`, in `add_or_reinforce`) strengthens it instead of adding a copy, as does one at 0.92 or more
+  like any live fact. Those facts have origin `keep_pass`. The reply says how many
   moments it covered. A wrapped session spanning days is one moment.
 - Its moment has the whole conversation in view, with `next_session` and Claude's keeps.

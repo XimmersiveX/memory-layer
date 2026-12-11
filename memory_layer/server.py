@@ -228,7 +228,8 @@ def _store(con, text, *, who, status, tier, replaces, origin, meaningful=False, 
     # The same lesson again, nearly word for word, from another conversation: the plainest repeat.
     again = (REPEAT_MARK if old["status"] == "lesson" and (status or "").strip().lower() in ("lesson", "")
              and memory.other_conversation(con, old, mine) else "")
-    return fid, f"Already known (similarity {sim:.2f}), strengthened instead of saving a copy: {old['text']}.{revived}{again}", True
+    where = " from this session's stretch" if memory.from_stretch_of(old, origin, session_id) else ""
+    return fid, f"Already known{where} (similarity {sim:.2f}), strengthened instead of saving a copy: {old['text']}.{revived}{again}", True
 
 
 NEAR_HINT = ("If a new fact or decision above makes a 'close to' fact wrong, replace that fact with `remember` "
