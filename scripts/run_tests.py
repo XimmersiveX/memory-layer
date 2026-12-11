@@ -4,9 +4,11 @@ Needs Ollama (the embedding model) for most of them.
 
 Run with the project's Python:
   Linux:   ~/.local/share/memory-layer/venv/bin/python scripts/run_tests.py
-Add -v to see each test's full output.
+Add -v to see each test's full output. MEMORY_LAYER_OFF is cleared for the tests (wake_test and
+transcript_test drive the real hooks, which do nothing while it is set) and the run says so.
 """
 
+import os
 import subprocess
 import sys
 import time
@@ -21,10 +23,13 @@ def main() -> int:
     verbose = "-v" in sys.argv[1:]
     here = Path(__file__).resolve().parent
     failed = []
+    env = dict(os.environ)
+    if env.pop("MEMORY_LAYER_OFF", None) is not None:
+        print("MEMORY_LAYER_OFF was set: cleared for the tests (the hooks they drive would do nothing)\n")
     for name in TESTS:
         t = time.perf_counter()
         r = subprocess.run([sys.executable, str(here / f"{name}.py")], capture_output=True, text=True,
-                           encoding="utf-8", errors="replace")
+                           encoding="utf-8", errors="replace", env=env)
         out = (r.stdout + r.stderr).strip()
         last = next((ln for ln in reversed(out.splitlines()) if ln.strip()), "")
         print(f"{'ok  ' if r.returncode == 0 else 'FAIL'} {name:18} {time.perf_counter() - t:5.1f}s  {last[:70]}")
