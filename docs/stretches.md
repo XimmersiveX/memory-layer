@@ -67,8 +67,9 @@ night's ingest waits up to 30 minutes for a worker's run to finish.
 
 **When something fails.** After a failed summary, keep pass or read, one tiny call checks whether the
 model and Ollama answer at all. If they don't, ingest stops and the rest waits for the next run. If they
-do, the failure is that session's: it is counted in `ingest_failures`, and after `INGEST_MAX_TRIES` (3)
-failed runs it is skipped quietly until its copy changes.
+do, the failure is that session's: it is counted in `ingest_failures` and waits `INGEST_RETRY_HOURS` (20)
+before its next try, so the worker's 10-minute runs don't use up its tries in half an hour. After
+`INGEST_MAX_TRIES` (3) failed tries, about three days, it is skipped quietly until its copy changes.
 
 **What ingest prints,** one line per stretch:
 
@@ -78,7 +79,7 @@ failed runs it is skipped quietly until its copy changes.
 | `NEXT` | a later stretch's moment |
 | `TAIL` | a small later stretch, marked read, no moment |
 | `WAIT` | the last stretch is still going |
-| `FAIL`, `GAVE UP` | this session failed; given up after 3 tries |
+| `FAIL`, `GAVE UP` | this session failed (tried again in 20 hours); given up after 3 tries |
 | `STOP` | the model or Ollama can't be reached; nothing more this run |
 | `BUSY` | another ingest holds the lock |
 

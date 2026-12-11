@@ -160,15 +160,19 @@ ingest.main(["--thinker", "claude", "--model", "claude-opus-5-5"])
 check("ingest: failed keep pass leaves the session unmarked", asked_facts == [True] and not marked())
 fake_facts = {"facts": facts[:1]}
 ingest.main(["--thinker", "claude", "--model", "claude-opus-5-5"])
-check("ingest: the next run tries again and marks it", asked_facts == [True, True] and marked())
+check("ingest: the worker's next run leaves it waiting a day", asked_facts == [True] and not marked())
+con.execute("UPDATE ingest_failures SET at='2000-01-01T00:00:00'")  # a day later
+con.commit()
+ingest.main(["--thinker", "claude", "--model", "claude-opus-5-5"])
+check("ingest: a day later it is tried again and marked", asked_facts == [True, True] and marked())
 import dataclasses  # noqa: E402
 sess4.turns = [*sess4.turns[:-1], dataclasses.replace(sess4.turns[-1], wrapped_up=True)]  # its wrap-up saved them
 ingest.main(["--thinker", "claude", "--model", "claude-opus-5-5", "--force"])
 check("ingest: a wrapped-up part isn't read again, even with --force", len(asked_facts) == 2, str(asked_facts))
 
 # 7. One session failing doesn't stop the night. On a failure one small call checks the
-#    thinker: if it answers, the failure is the session's own (FAIL, counted; GAVE UP after INGEST_MAX_TRIES
-#    nights, then quiet until the file changes); if it doesn't, ingest stops and counts nothing.
+#    thinker: if it answers, the failure is the session's own (FAIL, counted, then a day's wait; GAVE UP after
+#    INGEST_MAX_TRIES tries, then quiet until the file changes); if it doesn't, ingest stops and counts nothing.
 import contextlib, io  # noqa: E401, E402
 from memory_layer.config import INGEST_MAX_TRIES  # noqa: E402
 from memory_layer.thinker import ThinkerError  # noqa: E402
@@ -186,7 +190,10 @@ def fake_load(path):
     return Session(path.stem, "porch", title=path.stem, started=sess.started, ended=sess.ended, turns=sess.turns)
 
 
-def night(*sids):
+def night(*sids, a_day_later=True):
+    if a_day_later:  # each failure is a day old, so this run may try those sessions again
+        con.execute("UPDATE ingest_failures SET at='2000-01-01T00:00:00'")
+        con.commit()
     sessions_now[:] = [Path(f"porch/{x}.jsonl") for x in sids]
     out = io.StringIO()
     with contextlib.redirect_stdout(out):
@@ -203,6 +210,9 @@ tries = lambda sid: ingest.tries(con, sid, sizes.get(sid, 100))  # noqa: E731
 code, out = night("s-poison", "s-fine-1")
 check("a failing session is skipped and counted, the next one still done", code == 0 and "FAIL s-poison" in out
       and "s-fine-1" in out and tries("s-poison") == 1, out)
+code, out = night("s-poison", "s-fine-b", a_day_later=False)
+check("the worker's next run, minutes later, leaves it waiting: not tried, not counted",
+      "s-poison" not in out and "s-fine-b" in out and tries("s-poison") == 1, out)
 code, out = night("s-poison", "s-poison-2", "s-fine-2")
 check("two failing sessions side by side don't stop the night either", code == 0 and "s-fine-2" in out
       and tries("s-poison") == 2 and tries("s-poison-2") == 1, out)

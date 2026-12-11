@@ -151,8 +151,8 @@ Every change is applied at once, logged and undoable with `review(undo=[id])` ([
 - **A step that fails** is named in the line, and the later steps still run. If the model or Ollama can't
   answer, ingest stops cleanly and the next run picks up the rest. A session that fails on its own (its
   summary, its facts, reading its file) while the model does answer is counted as failed and tried again
-  on the next run; after 3 failed runs (`INGEST_MAX_TRIES`; the worker's runs count too) it is given up
-  until its file changes. The night line counts both.
+  20 hours later (`INGEST_RETRY_HOURS`); after 3 failed tries (`INGEST_MAX_TRIES`) it is given up until
+  its file changes. The night line counts both.
 
 **Ingest by hand:** `~/.local/share/memory-layer/venv/bin/python -m memory_layer.ingest`. It needs the
 `claude` command signed in and Ollama running, and prints one line per stretch: `NEW` (a session's first

@@ -164,7 +164,8 @@ SHORT_SESSION_TIER = "detail"  # ...start at 15 days. Nothing is skipped: use li
 # A stretch ends after this many quiet minutes (docs/stretches.md): until then its last stretch is still going
 # (otherwise ingest can summarize the very session that started it).
 STRETCH_GAP_MINUTES = settings.get("capture.stretch_gap")
-INGEST_MAX_TRIES = 3   # nights a session may fail (summary, keep pass, reading it) before ingest gives up on it
+INGEST_MAX_TRIES = 3   # tries, a day apart, a session may fail (summary, keep pass, reading it) before ingest gives up on it
+INGEST_RETRY_HOURS = 20  # after a failure a session waits this long, so the worker's 10-minute runs count as one try a day
 MIN_STRETCH_CHARS = 4000  # a later stretch with less new dialogue than this makes no moment of its own
 
 # ---------- the night run and the finder (memory_layer/night.py, finder.py) ----------

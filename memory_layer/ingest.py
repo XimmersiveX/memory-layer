@@ -10,7 +10,7 @@ after the bookmark in the `sessions` table) is cut into stretches, and each clos
   3. gets its keep pass: the same call writes facts, each with a quote, under the rule for what belongs in
      memory (told whether the project keeps its own notes); they are checked and saved at once, one change per
      stretch, logged and undoable (memory_layer/keep_pass.py, docs/changes.md). If the keep pass fails, the
-     stretch isn't marked read, so the next run tries again.
+     stretch isn't marked read and counts as a failure, tried again a day later (below).
 A later stretch with less than MIN_STRETCH_CHARS characters of dialogue ("thanks", "one more thing") makes no
 moment of its own (TAIL): the transcript keeps it. The session's last stretch waits while the copy changed in
 the last STRETCH_GAP_MINUTES (WAIT), unless the copy ends with a SessionEnd; earlier closed stretches of a
@@ -29,8 +29,9 @@ old session whose model claude -p no longer offers.
 When a session fails (its summary, its keep pass, or reading its file), one tiny call checks whether the
 thinker and Ollama answer at all. If they don't, ingest stops there, counts nothing, and the rest waits for
 the next run. If they do, the failure is the session's own: it is skipped (FAIL) and counted in the
-ingest_failures table; after INGEST_MAX_TRIES nights it is given up (GAVE UP) and skipped quietly until its
-transcript file changes. One session can no longer stop every night (docs/daily-use.md, "The night").
+ingest_failures table and waits INGEST_RETRY_HOURS before its next try, so the 10-minute worker doesn't spend
+its tries in half an hour; after INGEST_MAX_TRIES tries (about as many days) it is given up (GAVE UP) and
+skipped quietly until its transcript file changes. One session can no longer stop every night (docs/daily-use.md, "The night").
 One ingest at a time (night.INGEST_LOCK): the day worker (memory_layer/worker.py, every 10 minutes) skips if
 one is going; the night's waits.
 
@@ -47,7 +48,7 @@ import time
 from pathlib import Path
 
 from memory_layer import data_root, memory, thinker, turns
-from memory_layer.config import (CLAUDE_MODEL, DATA_DIR, INGEST_MAX_TRIES, INGEST_TIER, LLM_MODEL,
+from memory_layer.config import (CLAUDE_MODEL, DATA_DIR, INGEST_MAX_TRIES, INGEST_RETRY_HOURS, INGEST_TIER, LLM_MODEL,
                                   SHORT_SESSION_TIER, SHORT_SESSION_TURNS, STRETCH_GAP_MINUTES, THINKER)
 from memory_layer.config import INGEST_LOCK_STALE_HOURS, MIN_STRETCH_CHARS
 from memory_layer.summarize import summarize
@@ -78,13 +79,21 @@ def file_mtime(path: Path) -> float:
 
 
 def tries(con, sid: str, size: int) -> int:
-    """Nights this session has failed. A file that changed since starts over."""
+    """Tries (about a day apart) this session has failed. A file that changed since starts over."""
     row = con.execute("SELECT tries, size FROM ingest_failures WHERE session_id=?", (sid,)).fetchone()
     if row and row["size"] != size:
         con.execute("DELETE FROM ingest_failures WHERE session_id=?", (sid,))
         con.commit()
         return 0
     return row["tries"] if row else 0
+
+
+def failed_lately(con, sid: str, size: int, at: float | None = None) -> bool:
+    """True if this session failed less than INGEST_RETRY_HOURS ago (same file): it waits, so a try is a day,
+    not one of the worker's 10-minute runs."""
+    row = con.execute("SELECT size, at FROM ingest_failures WHERE session_id=?", (sid,)).fetchone()
+    return bool(row and row["size"] == size
+                and (at or time.time()) - memory._parse(row["at"]).timestamp() < INGEST_RETRY_HOURS * 3600)
 
 
 def count_failure(con, sid: str, why: str, size: int) -> int:
@@ -211,7 +220,7 @@ def session_project(con, sess) -> tuple[str, bool]:
 def keep_pass_line(con, sess, facts, mid, writer) -> tuple[bool, str]:
     """The keep pass for what no wrap-up covered (memory_layer/keep_pass.py): check the facts the summary
     call wrote and save them at once, logged and undoable. Never stops ingest. Returns (ok, line): not ok
-    means it failed and the session should be tried again on the next run (the facts exist only in this
+    means it failed and the session is tried again a day later, as a failure (the facts exist only in this
     call's answer). One change per stretch: `sess` is the stretch the facts come from, `mid` its moment; a
     keep pass for that moment already means it was done."""
     from memory_layer import keep_pass
@@ -221,7 +230,7 @@ def keep_pass_line(con, sess, facts, mid, writer) -> tuple[bool, str]:
     try:
         r = keep_pass.run_one(con, sess, facts, mid, model=writer)
     except Exception as e:  # noqa: BLE001
-        return False, f"keep pass failed, the session waits for the next run: {e}"
+        return False, f"keep pass failed: {e}"
     why = "; ".join(d["why"][:60] for d in r["dropped"])
     got = f"{len(r['kept'])} fact(s) saved (undoable in `review`)" if r["saved"] else "nothing to keep"
     return True, f"keep pass: {got}" + (f", {len(r['dropped'])} dropped ({why})" if r["dropped"] else "")
@@ -261,8 +270,8 @@ def _main(argv=None) -> int:
             print(f"{done} processed before stopping; the rest waits for the next run.")
             return False
         n = count_failure(con, sid, why, size)
-        print(f"GAVE UP {label}: failed on {n} nights ({why})" if n >= INGEST_MAX_TRIES
-              else f"FAIL {label}: {why} (night {n} of {INGEST_MAX_TRIES})")
+        print(f"GAVE UP {label}: failed on {n} tries, a day apart ({why})" if n >= INGEST_MAX_TRIES
+              else f"FAIL {label}: {why} (try {n} of {INGEST_MAX_TRIES}; next in {INGEST_RETRY_HOURS} h)")
         return True
 
     for path in archived_sessions():
@@ -279,6 +288,9 @@ def _main(argv=None) -> int:
             continue
         if tries(con, sid, size) >= INGEST_MAX_TRIES and not args.force:
             skipped += 1  # given up: quiet until the file changes
+            continue
+        if failed_lately(con, sid, size) and not args.force:
+            skipped += 1  # failed less than a day ago: waits, so a try is a day
             continue
         try:
             sess = load(path)

@@ -164,7 +164,7 @@ CREATE TABLE IF NOT EXISTS wake_claims (
     at         TEXT NOT NULL
 );
 
--- Sessions ingest couldn't do (docs/daily-use.md, "The night"): nights failed, for the file at this size.
+-- Sessions ingest couldn't do (docs/daily-use.md, "The night"): tries failed, a day apart, for the file at this size.
 CREATE TABLE IF NOT EXISTS ingest_failures (
     session_id TEXT PRIMARY KEY,
     tries      INTEGER NOT NULL,
