@@ -1,87 +1,135 @@
 # Changes applied at once
 
 Everything memory changes without the user is applied at once, logged and undoable. No second model call
-decides it, and nothing waits for the user. This is the "Curator safety" rule (`docs/design.md`). Code:
-`memory.apply_now` and the change log in `memory.py`; tests `scripts/keep_pass_test.py`,
-`scripts/repeats_test.py`, `scripts/finder_test.py`, `scripts/invariants_test.py`.
+decides it and nothing waits for the user. The rule for what to keep is in the call that writes; what gets
+undone is the check on it.
 
 ## What makes changes
 
-| Where | Kind | What it applies |
+| Where | Logged as | What it does |
 |---|---|---|
-| The stretch step (the day worker every 10 minutes; the night's ingest only catches up) | keep pass | the facts the stretch's own summary call wrote, after the code checks (`docs/stretches.md`) |
-| The night, repeats (`repeats.py`) | repeat | lessons read as one mistake made again, linked, and a thread for the stronger fix |
-| The night, the finder (`finder.py`) | merge | a resumed session's second moment retired behind the one covering the whole conversation (an exact test: shared message ids) |
-| The night, still-true (`still_true.py`, `docs/sorting.md`) | sorted | a stale fact rewritten as dated history, or retired behind the fact that settles it |
+| The stretch step: ingest, run by the day worker and as the night's catch-up ([stretches.md](stretches.md)) | `keep_pass` | saves the facts the stretch's own summary call wrote, after the code checks |
+| The night, repeats (`repeats.py`) | `repeat` | links lessons read as one mistake made again, and opens a thread for a stronger fix |
+| The night, the finder (`finder.py`) | `merge` | retires a resumed session's second moment behind the one that covers the whole conversation |
+| The night, still-true (`still_true.py`, [sorting.md](sorting.md)) | `sorted` | rewrites a stale fact as dated history, or retires it behind the fact that settles it |
+| A session: `remember` or `wrap_up` with `replaces` | `replaced` | the old fact goes cold, linked to its correction |
+| A session: the `settings` tool ([settings.md](settings.md)) | `setting` | one key in `settings.toml` |
 
-The keep pass is the one that writes new facts. Its quality comes from the writing call itself: the
-`memory-keep` skill's "Does it belong in memory?" is in its prompt (`summarize.facts_prompt`, read from the
-skill file, so sessions and the stretch step follow one rule), and code tells it whether the session's
-project keeps its own notes, in which case nothing about that project goes in memory. Code then drops any
-fact whose quote isn't in the transcript, any memory already holds, and any the session saved itself
-(`keep_pass.check`). The project is the session's folder, or the nearest folder up (or a git worktree's
-main checkout) that has notes (`ingest.session_project`).
+The first three go through `memory.apply_now` and have a row in `review` (kind `keep_pass`, `repeat`,
+`merge`) and one in `changes` (action `approved`). The last three write only a `changes` row, with that
+action.
 
-`memory.apply_now` makes each change: one row in `review`, decided at once, and one in `changes` with its
-undo. The same change is never made twice: a row for it in any status but `expired` or `failed` means it was
-made, refused or undone (`made_before`; a repeat is the same when it links the same lessons). A change that
-crashes while applying (Ollama down) is marked `failed` and made on a later try.
+## The keep pass
 
-## Why no second call
+It is the one step that writes new facts on its own, so its quality comes from the writing call.
 
-Until the change, a stretch's facts were proposed and a night judge (one `claude -p` call per proposal)
-approved or rejected them. In its last week it saw 35 keep-pass proposals: 15 expired unread (the session
-was wrapped up later), 16 rejected, 2 approved; its usual reason was that a fact belonged in the project's
-notes.
+- **The rule is in the prompt.** `summarize.facts_prompt` puts the `memory-keep` skill's "Does it belong
+  in memory?" section into the stretch call, read from the skill file, so sessions and the stretch step
+  follow one rule. The call may write 0 to 6 facts, each with a quote copied from the conversation.
+- **Code says what the model can't know:** whether the session's project keeps its own notes. Then
+  nothing about that project goes in memory. The project is the session's folder, or the nearest folder
+  up (or a git worktree's main checkout) that has notes (`ingest.session_project`).
+- **Code checks before saving** (`keep_pass.check`). A fact is dropped when its quote (2 words or more)
+  isn't found in the transcript, when a live fact already says it (0.92 or more), when the session saved
+  it itself (0.80 or more to any fact of that session, a replaced one too), or past 6 facts
+  (`REVIEW_MAX_FACTS`).
+- **Saved as one change per stretch** (`keep_pass.save`), each fact through `add_or_reinforce` with origin
+  `keep_pass`, the stretch's moment as its source and the writing model recorded. All facts are embedded
+  first, so a failure saves none.
+- **Only the `claude` backend writes facts.** With the local model a stretch gets its moment and no facts.
 
-A replay on 34 of those stretches, same model, graded blind: the old prompt's facts (after the code
-checks) 125, about 20% worth keeping, 51 project facts, 39 already known, 8 stale within days, 7 wrong. The
-writing call with the rule in its prompt: 41 facts, 29 worth keeping (71%), 9 already known (missed by the
-0.92 duplicate check), 3 project facts, none wrong. It found about six good facts the old prompt hadn't,
-and missed about two it had. So the rule belongs where the facts are written; a second reader caught what
-the first was never told.
+Why no second call: a second reader mostly caught what the writer was never told, at twice the cost. So
+the rule goes where the facts are written.
+
+## How a change is applied
+
+`apply_now(con, kind, action, why=, source=, model=, cites=)`:
+
+1. **Checks the action against the store** (`_check_action`): short ids made full, every memory it names
+   still live. One that no longer applies raises `ValueError` and records nothing; the finder and repeats
+   skip it and go on.
+2. **Never the same change twice** (`made_before`). A `review` row for the same kind and action in any
+   status but `expired` or `failed` means it was made, refused or undone: `apply_now` returns `None`. A
+   repeat is the same change when it links the same lessons, whatever the mistake is called that night.
+3. **Records it and applies it:** a `review` row (status `approved`, note "applied at once by
+   <source>"), then the action itself through `_decide` and `_apply`, the same code that approves an open
+   proposal.
+4. **Logs the undo** in `changes`, with what it did, why, and the model that wrote it.
+5. **A crash while applying** (Ollama down, the disk) marks the row `failed`, so a later try makes it.
+
+- **Limits per run:** the finder applies at most 5 merges (`FINDER_LIMIT`). Repeats link at most 5 groups
+  a night (`REPEAT_MAX_PROPOSALS`), except on its first run, which links every group it finds.
+- **A linked repeat opens a thread,** "Put a stronger fix in place for a mistake made again: …", under
+  the home project (`wake.home_project`), so it shows in that project's wake note. The fix itself (a line
+  in the rules note, a project's `AGENTS.md`, a guard) is made by a live session, which closes the
+  thread. The night never edits rules or commits in a repository.
+- **Not in the change log:** a session that saves a lesson saying an earlier lesson from another
+  conversation again (0.80 or more, `REPEAT_LESSON_SCORE`) has the two linked as `repeats` by `remember`
+  or `wrap_up` itself, and the reply says so.
 
 ## The change log and undo
 
-`apply_now(con, kind, action, why=, source=, model=)` records the change as a row in `review` (status
-`approved`, note "applied at once by <source>") and applies it through `_decide`, the same code a live
-review's yes runs. Its undo goes into `changes` in the same transaction, before anything else can fail.
-A change that names a memory replaced since raises `ValueError` and records nothing; the finder and repeats
-skip that one and go on. The same change is never made twice: one made, refused or undone before returns
-`None`.
+`review` with no arguments lists the changes of the last 7 days (`CHANGES_SHOWN_DAYS`), each with an id.
+`review(undo=[id])` takes one back (`memory.undo_change`): its steps run in one transaction, and the
+`changes` row stays, marked `undone`.
 
-| Kind | Undo puts back |
+| Change | Undo puts back |
 |---|---|
-| merge, contradiction settled by a fact in memory | the retired memory live again, the link it added removed |
-| repeat | the links it added removed, the fix thread dropped |
-| thread closure | the thread reopened |
 | keep pass | each fact it saved goes cold (strength 0, never deleted); a fact it strengthened instead gets its strength, half-life and last use back |
-| contradiction that writes a new fact | the old fact live again; the new one cold behind it (as `sort_fact`'s undo) |
+| repeat | the links it added are removed; the fix thread is dropped if still open |
+| merge | the retired moment is live again; the link it added is removed |
+| sorted or replaced, with a new fact | the old fact is live again; the new one goes cold behind it |
+| sorted or replaced, onto a fact that was already there | the old fact is live again; a fact strengthened instead is back as it was |
+| setting | the file has what it had before |
 
-Taking back a saved fact means letting it go cold, the same as fading, so nothing needs a delete. Every
-replacement (a merge, a contradiction, `sort_fact`, `remember` with `replaces`) is undone by the same steps,
-`memory._replacement_undo`. The same table logs settings changes (action `setting`; `docs/settings.md`) and
-sorts (`sorted`, `replaced`; `docs/sorting.md`). The model recorded is the one that wrote the change.
+Rules the code depends on:
 
-A linked repeat also opens a thread, "Put a stronger fix in place for a mistake made again: …", under the
-home project (`wake.home_project`), so it shows in that project's wake note. The fix itself (a how-we-work
-line, a project's `AGENTS.md`) is made by the next live session, which closes the thread. The night never
-edits rules or commits in a repository.
+- **Nothing is deleted.** Taking back a saved fact means letting it go cold, the same as fading.
+- **One shape for every replacement.** A merge, a sort and `remember` with `replaces` are undone by the
+  same steps (`memory._replacement_undo`).
+- **An undone keep pass, repeat or merge is never made again.** Its `review` row becomes `rejected`,
+  which `made_before` counts.
+- **A memory replaced again since is not revived.** That undo is refused whole and is done by hand; a
+  setting changed again since is refused the same way.
+- **The undo is logged as soon as the change is applied,** before anything else runs (a repeat's thread
+  is opened after it), so no applied change is left without one.
 
-`review` lists the changes of the last 7 days, each with an id; `review(undo=[id])` takes one back in one
-transaction (`memory.undo_change`). A memory replaced again since is not revived: that undo is refused,
-whole, and is done by hand. The morning line counts what was applied since the night before ("applied since
-the night before: 3 stretch fact sets saved, 1 repeat(s) linked"). The dashboard lists and undoes through the
-same functions (`docs/dashboard.md`).
+The morning line counts what was applied since the night before, the day's stretch facts included
+("applied since the night before: 3 stretch fact sets saved, 1 repeat(s) linked"), and the still-true
+pass's sorts. The dashboard lists and undoes through the same functions ([dashboard.md](dashboard.md)).
 
-## Older rows
+## Open proposals
 
-Rows from before this are proposals a night judge decided: the review row keeps its view (`judged`,
-`judge_why`, `judge_fix`, `judged_at`, `judge_model`). A proposal still open from then can be decided with
-`review(approve=[id])` or `reject=[id]`, or left to expire after 14 days; the wake note doesn't list them.
+The `review` table can also hold a proposal that waits (status `open`); `memory.propose` writes one, and
+no step in the code calls it. The rest still works on such a row:
 
-## Measuring it
+- `review` lists open proposals first; `review(approve=[id])` applies one through the same `_apply`,
+  `reject=[id]` refuses it. Neither is logged in `changes`, so a decision made this way has no undo.
+- An open proposal expires after 14 days (`REVIEW_DAYS`).
+- `_apply` also knows two kinds nothing makes at once: `thread_closure` (close a thread) and
+  `contradiction` (replace a fact, or retire it behind another).
+- A row that carries a judge's view (`judged`, `judge_why`, `judge_fix`, `judged_at`, `judge_model`)
+  shows it in the listing.
+- Undoing a `changes` row with action `rejected` reopens its proposal.
 
-With nothing coming to the user, the outcome check is what the user or a live session undoes:
-`changes.undone` on rows with a review id. For the stretch step, also the share of its facts later used
-(push labels, recall) against wrap-up facts.
+## The tables
+
+Both in `memory/store.db` (`memory.SCHEMA`):
+
+- **`review`**: `id`, `kind`, `payload` (the action, JSON), `status` (`open`, `approved`, `rejected`,
+  `expired`, `failed`), `created`, `cites`, `reason`, `source` (`keep_pass`, `repeats`, `finder`),
+  `decided`, `note`.
+- **`changes`**: `id`, `at`, `review_id` (empty for a sort, a replacement or a setting), `action`
+  (`approved`, `rejected`, `sorted`, `replaced`, `setting`), `what`, `why`, `model`, `undo` (JSON list of
+  steps), `undone`.
+
+## Where to look
+
+- `memory_layer/memory.py`: `apply_now`, `made_before`, `_check_action`, `_apply`, `_decide`,
+  `undo_change`, `_replacement_undo`, `log_replacement`, `change_setting`, `recent_changes`.
+- `memory_layer/keep_pass.py`, `summarize.py` (`facts_prompt`, `belongs_rule`), `ingest.py`
+  (`keep_pass_line`, `session_project`), `finder.py`, `repeats.py`, `still_true.py`.
+- `memory_layer/server.py`: the `review` tool. `skills/memory-review/SKILL.md`: how a session goes over
+  the list with the user.
+- Tests: `scripts/keep_pass_test.py`, `one_step_test.py`, `repeats_test.py`, `finder_test.py`,
+  `review_test.py`, `sorting_test.py`, `invariants_test.py`.

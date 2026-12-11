@@ -197,7 +197,7 @@ def bad_pace(body: str) -> str | None:
 
 
 # A hand-over holds what stays true and a short Open list; status lives in the thing itself (docs/sorting.md,
-# step 3: 6 of 13 hand-overs were over 80 lines, mostly finished work told in status words).
+# "The hand-over"; measured: 6 of 13 hand-overs were over 80 lines, mostly finished work told in status words).
 HANDOVER_MAX_LINES = 80
 STATUS_WORDS = re.compile(r"\b(LIVE|[Pp]ushed|[Ss]hipped|[Dd]eployed|[Mm]erged|[Cc]ommitted)\b")
 STATUS_WORDS_ALLOWED = 3  # a gotcha may say "never pushed"; more than this is a status log

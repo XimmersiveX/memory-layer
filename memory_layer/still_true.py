@@ -1,4 +1,4 @@
-"""The still-true pass (docs/sorting.md, step 2).
+"""The still-true pass (docs/sorting.md, "Keeping it sorted").
 
 A fact that holds how something stood ("Since 11-25 the notes home is the Obsidian vault") goes stale when
 things change, and nothing replaced it: the night had no step that looked. Of 20 lessons about wrong claims,

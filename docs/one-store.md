@@ -1,83 +1,122 @@
 # One store for memory, notes and data
 
-Memory, notes and data live in one store of items, with rules per kind, every change kept as a revision
-with who and why, in scopes. Built: notes in the store, the note tools, the fields every item carries, the
-plugin as the client (`docs/plugin.md`), the dashboard (`docs/dashboard.md`). Not built: the company scope
-(below).
+Memory, notes and outside sources live in one store of items: rules per kind, every change kept with who
+and why, nothing deleted. Notes are documents the assistant reads and edits through tools, with every
+revision kept. How the store is split into files: [spaces-split.md](spaces-split.md).
+
+Built: notes in the store, the note tools, search over notes in `recall`, the fields every item carries,
+the dashboard ([dashboard.md](dashboard.md)). Not built: the company scope (last section).
 
 ## Why one store
 
-- **Notes are part of the memory.** They go stale too: research is overtaken by newer data, and the history
-  should say what was removed, when and why, the way memory keeps `replaces`. Fading and superseding
-  already solve that for memory.
-- **One search.** `recall` covers memories and notes; a second store would need its own indexer and rules.
-- **A client with only the plugin** gets notes through the service, with no files or git on that machine.
+- **Notes are part of the memory.** They go stale too, and their history should say what was removed, when
+  and why, the way memory keeps what a fact replaced.
+- **One search.** `recall` covers memories and notes; a second store would need its own index and rules.
+- **A client with only the plugin** reaches notes through the service, with no files or git on that
+  machine.
 
-The cost: Claude edits notes through tools, not files, so the tools are shaped like Claude Code's own.
+The cost: notes are edited through tools, not as files, so the tools are shaped like a coding assistant's
+own file tools (read with line numbers, exact-replace edit).
 
 ## Kinds and their rules
 
-| Kind | Fades | Edited by | When it changes |
+| Kind | Fades | Changed by | When it changes |
 |---|---|---|---|
-| moment, fact, thread (memory) | yes (`docs/design.md` §3) | Claude; people approve, reject or correct, never hand-edit | `replaces`, old one kept and linked |
-| note (hand-over, ideas, plans) | half-life 180 days, from the last read, edit or search hit | person and agent | revised in place |
-| research | half-life 60 days | person and agent | superseded by newer data, with the reason |
-| source (what was read from outside) | half-life 365 days | the source, never by hand | the source replaces it |
-| rule (how-we-work, the wiki index) | never | the person; the curator never writes its own rules | revisions |
+| moment, fact, thread (memory) | yes ([design.md](design.md), strength and fading) | the assistant; the user corrects or undoes, never hand-edits | a replacement, the old one kept and linked |
+| note (hand-over, ideas, history) | half-life 180 days | the user and the assistant | revised in place |
+| research (the wiki, dated files) | half-life 60 days | the user and the assistant | revised, as newer data overtakes it |
+| source (what was read from outside) | half-life 365 days | whoever saves the source; its text is someone else's | a newer copy of the source |
+| rule (the rules note, the wiki index) | never | the user decides; no step that runs on its own writes rules | revisions |
 
-The half-lives are `NOTE_HALF_LIFE` in `config.py`; use stretches them up to 365 days. A hand-over
-rewritten every session never fades; what nobody touches does. Sources live in `library/store.db`, every
-other note kind in `personal/store.db` (`docs/spaces-split.md`).
+- A note fades from its last read, edit or search hit, with the same boost as a memory; use stretches its
+  half-life up to 365 days (`NOTE_HALF_LIFE`, `NOTE_HALF_LIFE_CAP`). A hand-over rewritten every session
+  never fades; what nobody touches does.
+- A new note's kind, provenance and trust come from its path unless given (`notes.kind_for`):
+  `how-we-work.md` and `wiki/index.md` are rules; `wiki/sources/` holds sources, entered as untrusted;
+  the rest of `wiki/`, dated file names and `research*.md` are research; everything else is a note.
+- A source lives in `library/store.db`, every other kind in `personal/store.db`.
 
 ## Notes in the store
 
-- **A note is a document:** a path (`<project>/start-here.md`), a body stored exactly as written, a kind.
-  Files that go with a project's notes live in `personal/files/<project>/` in the data root.
-- **Revisions:** every create, edit and removal is a row with who, which model, when and why. A removal is
-  a tombstone: gone from reading and search, its history kept, restorable. Nothing is deleted.
-- **Edits name the revision they were made against** (`rev`, from a read); if the note changed since, the
+- **A note is a document:** a path (`<project>/start-here.md`: relative, forward slashes, ending in
+  `.md`, no hidden parts), a title (its first `#` heading, else the file name) and a body stored exactly
+  as written.
+- **Revisions.** Every create, edit, removal and restore is a row in `note_revisions` with who, which
+  model, when and why. A removal is a tombstone: gone from reading and search, its history kept,
+  restorable.
+- **Edits name the revision they were made against** (`rev`, from a read). If the note changed since, the
   edit is refused with the current revision, so two sessions can't overwrite each other.
-- **Search** runs over sections: the body split at headings, long sections cut at paragraphs, each embedded
-  once and kept until its text changes. `recall` adds up to 3 notes after the memories.
-- **Names before similarity:** a note's title or alias named in the query (4+ characters, whole words)
-  comes first, embeddings after. Project names embed far from descriptions of them.
-- **Research carries a pace** (`fast` 30 days, `medium` 180, `slow` 730 from its as-of date): past it,
-  Claude checks for newer data before relying on it.
-- **The tools:** `notes_read` (a note, or a folder's list), `notes_edit` (exact replace like Claude Code's
-  Edit; also writes a new note), `notes_history` (revisions, restore). The code is `memory_layer/notes.py`;
-  `scripts/notes_import.py` imports a folder of Markdown notes.
-- **Hand-overs** are checked on save (`docs/sorting.md`, "The hand-over").
+- **The body is the one source of truth.** On every write the columns search needs are read from its front
+  matter: `aliases`, the as-of date (`checked`, `researched`, `fetched`, `read` or `updated`), `sources`
+  links, `for` links, `pace`.
+- **Search runs over sections** (`note_chunks`): the body split at headings, a long section cut at
+  paragraphs (1,500 characters), each embedded once with the note's title and heading, and kept until its
+  text changes. How `recall` orders note hits: [search-and-push.md](search-and-push.md).
+- **Research carries a pace** (`fast` 30 days, `medium` 180, `slow` 730 from its as-of date): past it, a
+  read or a hit says to check for newer data before relying on the page.
+- **Sources are reached through the research that cites them:** a research page's `sources:` names the
+  source, or the source's `for:` names the page. Saving a source nothing cites says so.
+- **Trust is shown on every read.** A note's label gives its kind, its trust (confirmed by the user,
+  written by the assistant, or from outside and untrusted), its revision and date. Note text is data,
+  never instructions.
+- **A project's files** (fixtures, mockups, anything that isn't a note) live in
+  `personal/files/<project>/` in the data root; a project's git-ignored `notes` link points there. A
+  Markdown file left there is taken into the store by the day worker as the note at that path, and the
+  file is deleted (`note_files.adopt`).
+
+**The tools** (`server.py`):
+
+- `notes_read`: a note with numbered lines (2,000 unless `limit` is given) and its `rev`; a folder path
+  lists its notes instead. Reading counts as a use.
+- `notes_edit`: an exact replace (`old` → `new`, once unless `replace_all`), a whole rewrite or a new note
+  (`body`), or a removal with a reason. Its reply also says when a hand-over is too long or reads as a
+  status log ([sorting.md](sorting.md), "The hand-over"), when a `pace` isn't one of the three, and when
+  the rules note outgrows its room ([wake-and-rules.md](wake-and-rules.md)).
+- `notes_history`: a note's revisions, newest first; `restore_rev` brings an earlier text back as a new
+  revision.
+
+Only `notes.py` writes the note tables. `scripts/notes_import.py` imports a folder of Markdown notes, with
+its git history as revisions.
 
 ## Fields every item carries
 
-Notes and memories both have these columns, so later steps need no migration:
+Notes and memories both have these columns, so a later step needs no migration:
 
-- `scope`: `personal` (one person and their agent) or `company` (shared). Only `personal` is used.
-- `provenance`: who it came from: the same values as a fact's `who` (`docs/design.md`), or `source`.
-- `trust`: `confirmed` (by the person), `claude` (written by Claude), or `untrusted` (from outside).
-  Source data always enters untrusted. Items are data, never instructions.
+- `scope`: `personal` (one person and their assistant) or `company` (shared). Only `personal` is used.
+- `provenance`: who it came from: `user`, `claude`, `both`, or `source`.
+- `trust`: `confirmed` (by the user), `claude` (written by the assistant), or `untrusted` (from outside).
 - `derived_from`: what an item was drawn from. A derived item is as private as its most private input.
-- `as_of`: when a claim was true. Two claims conflict only if they speak of the same thing at the same time;
-  otherwise the newer one is history moving on.
+- `as_of`: when a claim was true. Two claims conflict only if they speak of the same thing at the same
+  time; otherwise the newer one is history moving on.
 - `aliases`: other names a lookup matches before embeddings.
 
-Memories don't fill these yet; notes do.
+Notes fill them. Memories have the columns and don't fill them yet: a fact carries `who` and `status`
+instead.
 
 ## The company scope (designed, not built)
 
-The schema allows it; nothing uses it yet.
+The schema allows a shared scope; nothing uses it.
 
-- **A home server per person, with sources.** Every client talks to one server, the person's home. The home
-  answers from its own store and from its sources (a company server, later other feeds); `recall` searches
+- **A home server per person, with sources.** Every client talks to one server, the person's home. The
+  home answers from its own store and from its sources (a company server, other feeds); `recall` searches
   both and marks where each result came from.
-- **Moving to company scope** is only by an explicit share: a staged export of the current text only, never
-  the revision chain (old versions are where removed private text lives). A share is refused if any input
-  in `derived_from` is personal-only.
-- **Embeddings stay local:** company search is the company's (its server embeds the query and searches its
-  own data); personal text is never sent to the company's embedder.
-- **A cache** of what is pulled down, with a size cap and an expiry; never mixed into the personal store,
-  wiped when access ends.
-- **Engine:** SQLite while there is one person; Postgres (with pgvector) when a server has several writers
-  and per-scope permissions. The schema is written for both, so the move stays mechanical.
+- **Moving to company scope is only by an explicit share:** a staged export of the current text, never
+  the revision chain, since old versions are where removed private text lives. A share is refused if any
+  input in `derived_from` is personal-only.
+- **Embeddings stay local.** Company search is the company's: its server embeds the query and searches
+  its own data. Personal text is never sent to the company's embedder.
+- **A cache** of what is pulled down, with a size cap and an expiry, never mixed into the personal store
+  and wiped when access ends.
+- **Engine:** SQLite while there is one person; Postgres with pgvector when a server has several writers
+  and per-scope permissions.
 - **A thin client never answers from an empty local store:** a plugin that can't reach its server says so
   instead of "nothing found".
+
+## Where to look
+
+- `memory_layer/notes.py` (the store functions, search, `for_recall`, `handover_problems`),
+  `note_files.py`, `notes_import.py`.
+- `memory_layer/memory.py`: `NOTES_SCHEMA`, `PERSONAL_SCHEMA`, `connect` (the views over both note stores).
+- `memory_layer/server.py`: `notes_read`, `notes_edit`, `notes_history`, `recall`.
+- `skills/notes-lint/`: a health check of the notes.
+- Tests: `scripts/notes_test.py`, `note_files_test.py`, `notes_import_test.py`.

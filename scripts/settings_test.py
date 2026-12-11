@@ -1,4 +1,4 @@
-"""settings.toml test (docs/settings.md, step 1).
+"""settings.toml test (docs/settings.md, "2. The file and the loader").
 
   1. No file: every setting at the code's default, no problems, prompts say "the user" and never "call ... by name".
   2. A good file: its values reach config (a float given as an int too), the name fills the prompts, the

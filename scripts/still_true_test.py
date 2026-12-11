@@ -1,4 +1,4 @@
-"""The still-true pass and step 2's writing side (docs/sorting.md, step 2).
+"""The still-true pass and its writing side (docs/sorting.md, "Keeping it sorted").
 
   1. Candidates: an old snapshot-worded fact with a newer fact on the same subject is read; one too young, a
      lesson, and one with nothing newer nearby are not.

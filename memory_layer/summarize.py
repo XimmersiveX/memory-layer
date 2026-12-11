@@ -81,7 +81,7 @@ STYLES = {"standard": (SYSTEM, COMBINE), "conversation": (SYSTEM_CONVERSATION, C
 # both). Its facts are saved as written, with no review after it, so the rule for what belongs in memory is
 # in the prompt itself: the memory-keep skill's, read from the skill file so sessions and this step follow one
 # rule. Replayed on a week of stretches: 41 facts against the old prompt's 125, 71% worth keeping against
-# about 20%, project facts 3 against 51 (docs/changes.md).
+# about 20%, project facts 3 against 51.
 SKILLS = Path(__file__).resolve().parent.parent / "skills"
 
 

@@ -1,4 +1,4 @@
-"""Copy every space's store out of a data root, safely, for a backup (docs/spaces-split.md, decision 5).
+"""Copy every space's store out of a data root, safely, for a backup (docs/spaces-split.md, "Backups").
 
     python -I scripts/snapshot_stores.py <data root> <dest folder>
 

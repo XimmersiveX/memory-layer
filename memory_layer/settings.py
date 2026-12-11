@@ -27,7 +27,7 @@ class Setting(NamedTuple):
     low: float = -math.inf         # numbers: the range it must fall in
     high: float = math.inf
     env: str | None = None         # the environment variable that overrides it
-    fixed: str | None = None       # why the `settings` tool won't change it (docs/settings.md, "Step 3")
+    fixed: str | None = None       # why the `settings` tool won't change it (docs/settings.md, "3. The `settings` tool and the cost line")
 
 
 _ADDRESS = "the service and every client's address change together (the installer's job)"
@@ -59,7 +59,7 @@ SCHEMA = {
     # "on": the push header asks Claude to report each push and wrap-up to label them (docs/settings.md, 4).
     "feedback.mode": Setting(str, "off", ("on", "off")),
     # A stretch of a session ends after this many quiet minutes (docs/stretches.md). Under 20, cuts land in
-    # Claude's own long tool runs (measured on a replay); above it the number hardly matters (settings.md step 3).
+    # Claude's own long tool runs (measured on a replay); above it the number hardly matters (docs/settings.md, section 3).
     "capture.stretch_gap": Setting(int, 30, low=20, high=120),
     "wake.home_project": Setting(str, "memory-layer"),
     "wake.rules_note": Setting(str, "how-we-work.md"),

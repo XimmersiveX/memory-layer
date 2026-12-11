@@ -57,7 +57,7 @@ def _log(entry: dict) -> None:
 
 def usage(since: str, until: str) -> dict:
     """Claude calls logged between two times (memory.now() or the log's own form): {'calls', 'read', 'written'}
-    in tokens, read counting cache reads and writes (docs/settings.md, "Step 3"). The local model is free."""
+    in tokens, read counting cache reads and writes (docs/settings.md, "3. The `settings` tool and the cost line"). The local model is free."""
     since, until = since.replace("T", " "), until.replace("T", " ")
     out = {"calls": 0, "read": 0, "written": 0}
     try:
