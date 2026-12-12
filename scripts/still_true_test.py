@@ -3,7 +3,7 @@
   1. Candidates: an old snapshot-worded fact with a newer fact on the same subject is read; one too young, a
      lesson, and one with nothing newer nearby are not.
   2. A night with a fake Claude: a rewrite of a shared fact is applied (a `sorted` change, undoable); a retire
-     of the user's decision becomes a contradiction proposal already carrying the view (the judge skips it); a
+     of the user's decision is applied the same way, with no proposal; a
      keep and a check are only logged; a verdict for a fact not in the batch is refused. The morning line.
   3. Read once: the next night has no candidates until a newer memory comes; then the fact is read again.
   4. dry_run: verdicts come back, nothing changes, nothing is logged.
@@ -99,7 +99,7 @@ def main() -> int:
     check("shared fact rewritten: cold behind the history, a `sorted` change by the model that answered",
           new_shed and "rack" in memory.get(con, new_shed)["text"] and len(sorted_) == 2
           and sorted_[0]["model"] == "claude-test")
-    check("the user's decision retired too, logged, no proposal (the judge decides alone)",
+    check("the user's decision retired too, logged, no proposal (the pass decides alone)",
           memory.get(con, roof)["superseded_by"] == roof_new and "roof" in sorted_[1]["what"]
           and con.execute("SELECT count(*) FROM review").fetchone()[0] == 0)
     check("check: the fact untouched, logged",

@@ -80,9 +80,8 @@ THINKER = settings.get("thinker.backend")
 # summary by another model would be a stranger's account of the conversation.
 # CLAUDE_MODEL is only the fallback when a transcript names no model, and the model for other thinker jobs.
 CLAUDE_MODEL = settings.get("thinker.claude_model")
-# The night's model for reading old facts against newer ones (still_true.py). The setting keeps its old
-# name, judge_model, from when a night judge used it, so existing settings files still work.
-JUDGE_MODEL = settings.get("thinker.judge_model")
+# The night's model for reading old facts against newer ones (still_true.py).
+STILL_TRUE_MODEL = settings.get("thinker.still_true_model")
 # How summaries are written (summarize.py): "conversation" (first person, both sides) or "standard"
 # (the earlier style, focused on what the user said), kept as a switch.
 SUMMARY_STYLE = settings.get("thinker.summary_style")

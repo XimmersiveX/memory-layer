@@ -39,7 +39,7 @@ SCHEMA = {
     "user.name": Setting(str, None),            # how the prompts name the user; None: "the user"
     "thinker.backend": Setting(str, "claude", ("claude", "local"), env="MEMORY_LAYER_THINKER"),
     "thinker.claude_model": Setting(str, "sonnet", env="MEMORY_LAYER_CLAUDE_MODEL"),
-    "thinker.judge_model": Setting(str, "opus", env="MEMORY_LAYER_JUDGE_MODEL"),
+    "thinker.still_true_model": Setting(str, "opus", env="MEMORY_LAYER_STILL_TRUE_MODEL"),
     "thinker.local_model": Setting(str, "memory-qwen3-4b"),
     "thinker.summary_style": Setting(str, "conversation", ("conversation", "standard"),
                                      env="MEMORY_LAYER_SUMMARY_STYLE"),

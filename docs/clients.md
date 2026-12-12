@@ -111,7 +111,7 @@ dashes).
 `--json-schema`), cleans Claude Code's own variables out of the environment, and reads its reply
 (`structured_output`, `usage`, `modelUsage`).
 
-**Model ids.** `thinker.claude_model` (`sonnet`) and `thinker.judge_model` (`opus`) are names
+**Model ids.** `thinker.claude_model` (`sonnet`) and `thinker.still_true_model` (`opus`) are names
 `claude --model` takes. A session's summary is written by the model its transcript names, passed to
 `claude -p --model` as it stands.
 

@@ -62,7 +62,7 @@ behind it. Nothing is deleted. A fact already replaced can't be sorted.
   or more among its 4 nearest newer ones (`STILL_TRUE_MIN_SCORE`, `STILL_TRUE_NEAR`). With nothing newer
   nearby no call is made.
 - **How:** one `claude -p` call per 10 facts, at most 3 calls a night, oldest facts first; the rest wait a
-  night. Each fact goes with its newer memories in full. The model is `thinker.judge_model`.
+  night. Each fact goes with its newer memories in full. The model is `thinker.still_true_model`.
 - **The answers:** `keep` (still holds, or already reads as dated history), `rewrite` (with the text),
   `retire` (with the id of the newer live fact), or `check` (only the machine or the code can tell). When
   in doubt, keep.

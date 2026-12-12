@@ -23,7 +23,7 @@ import json
 import numpy as np
 
 from memory_layer import memory, thinker
-from memory_layer.config import (JUDGE_MODEL, STILL_TRUE_BATCH, STILL_TRUE_CALLS, STILL_TRUE_MIN_AGE_DAYS,
+from memory_layer.config import (STILL_TRUE_MODEL, STILL_TRUE_BATCH, STILL_TRUE_CALLS, STILL_TRUE_MIN_AGE_DAYS,
                                  STILL_TRUE_MIN_SCORE, STILL_TRUE_NEAR, SYSTEM_DIR, for_user)
 
 LOG = SYSTEM_DIR / "still_true.jsonl"
@@ -127,7 +127,7 @@ def apply(con, f, v: dict, model: str, at: str) -> tuple[str, str]:
     return "applied", cid[:memory.SHORT_ID]
 
 
-def run(con, *, ask=thinker.ask, model: str = JUDGE_MODEL, calls: int = STILL_TRUE_CALLS, at=None,
+def run(con, *, ask=thinker.ask, model: str = STILL_TRUE_MODEL, calls: int = STILL_TRUE_CALLS, at=None,
         dry_run=False) -> dict:
     """The night's still-true step: at most `calls` batches. Counts for the night's record. Stops at the
     first call that fails (Claude offline); the rest are read next night. dry_run: read and decide, change

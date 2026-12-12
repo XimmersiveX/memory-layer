@@ -14,7 +14,7 @@ the memory, next to `spaces.toml`.
 | `user.name` | none | How the prompts name the user. Without one they say "the user". |
 | `thinker.backend` | `"claude"` | Who answers the model calls: `claude` (`claude -p`) or `local` (`local_model` through Ollama). |
 | `thinker.claude_model` | `"sonnet"` | The model for calls that aren't a session's own summary (repeats, ingest's check), and for a summary when the transcript names no model. |
-| `thinker.judge_model` | `"opus"` | The model for the night's still-true pass. The key's name is older than its use. |
+| `thinker.still_true_model` | `"opus"` | The model for the night's still-true pass. |
 | `thinker.local_model` | `"memory-qwen3-4b"` | The Ollama model for the `local` backend (`ollama/memory-qwen3-4b.Modelfile`). |
 | `thinker.summary_style` | `"conversation"` | `conversation` (first person, both sides) or `standard` (third person). |
 | `thinker.claude_exe` | none | The `claude` program, if it isn't on the PATH. |
@@ -55,7 +55,7 @@ values, range and environment variable are in one place, `SCHEMA`; `config.py` p
 
 - **Precedence:** an environment variable, then `settings.toml`, then the code's default. Tests and
   one-off runs rely on the variables: `MEMORY_LAYER_THINKER`, `MEMORY_LAYER_CLAUDE_MODEL`,
-  `MEMORY_LAYER_JUDGE_MODEL`, `MEMORY_LAYER_SUMMARY_STYLE`, `CLAUDE_EXE`, `OLLAMA_HOST_URL`,
+  `MEMORY_LAYER_STILL_TRUE_MODEL`, `MEMORY_LAYER_SUMMARY_STYLE`, `CLAUDE_EXE`, `OLLAMA_HOST_URL`,
   `MEMORY_LAYER_PUSH`, `MEMORY_LAYER_HOST`, `MEMORY_LAYER_PORT`. A value from either place is checked the
   same way; an empty variable counts as unset.
 - **It never raises.** The hooks import it on every message, and a broken hook would break every session.
