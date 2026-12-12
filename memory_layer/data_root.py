@@ -12,7 +12,8 @@ Inside the root: `spaces.toml` (each space's store), one folder per space (`memo
 `transcripts/`; `personal/` and `library/`, each with its store;
 docs/spaces-split.md), `system/` (logs, the service token, hook notes, locks, the night's record), `lab/`
 (private evidence and benchmark data:
-kept, never read by the memory itself). Backups are kept outside it (scripts/snapshot_stores.py).
+kept, never read by the memory itself), `cache/` (built from the rest and built again at will: the
+transcript index). Backups are kept outside it (scripts/snapshot_stores.py).
 
 The rule that goes with it: nothing ever creates the live root or a new live memory.db on its own,
 since a wrong path would start a second, empty memory unnoticed. With no root, the hooks do nothing
@@ -64,6 +65,12 @@ def system(base: Path | None = None) -> Path:
 
 def lab(base: Path | None = None) -> Path:
     return (base or root()) / "lab"
+
+
+def cache(base: Path | None = None) -> Path:
+    """What the memory builds from its own data and can build again: the transcript index
+    (transcript_index.py). Safe to delete while the service is stopped; backups may leave it out."""
+    return (base or root()) / "cache"
 
 
 def files(base: Path | None = None) -> Path:

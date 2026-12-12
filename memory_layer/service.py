@@ -38,7 +38,7 @@ import uvicorn
 from starlette.requests import Request
 from starlette.responses import JSONResponse, PlainTextResponse, RedirectResponse, Response
 
-from memory_layer import dashboard_http, push_hook, tool_call_hook, turns, wake_hook
+from memory_layer import dashboard_http, push_hook, tool_call_hook, transcript_index, turns, wake_hook
 from memory_layer.config import SERVICE_HOST, SERVICE_PORT, SERVICE_STOP_SECONDS, SERVICE_TOKEN_FILE, SYSTEM_DIR
 from memory_layer.server import server
 
@@ -101,7 +101,8 @@ async def note_in(request: Request) -> Response:
 
 @server.custom_route("/turns", methods=["POST"])
 async def turns_in(request: Request) -> Response:
-    """Body: a session's new lines, converted by the client (archive_transcript.py). Reply: {at} (turns.receive)."""
+    """Body: a session's new lines, converted by the client (archive_transcript.py). Reply: {at} (turns.receive).
+    The session's new turns are then indexed on the index's own thread (transcript_index.py)."""
     try:
         body = await request.json()
     except Exception:
@@ -109,6 +110,8 @@ async def turns_in(request: Request) -> Response:
     if not isinstance(body, dict):
         return JSONResponse({"error": "not an object"}, status_code=400)
     code, reply = await anyio.to_thread.run_sync(turns.receive, body)
+    if code == 200:
+        transcript_index.schedule(str(body["session"]))
     return JSONResponse(reply, status_code=code)
 
 
@@ -164,6 +167,7 @@ def main() -> None:
             con.close()
     except Exception as e:  # noqa: BLE001  never keep the service from starting
         logging.getLogger(__name__).warning("start-up fixes not applied: %s", e)
+    transcript_index.schedule_all()  # sessions the index missed (or all of them, the first time), in the background
     # Claude Code keeps its MCP stream open, so a graceful stop would wait for it forever (systemd then
     # killed it after 90 s on every restart); in-flight requests get SERVICE_STOP_SECONDS.
     uvicorn.run(app(token()), host=SERVICE_HOST, port=SERVICE_PORT, log_level="warning",

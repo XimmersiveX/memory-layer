@@ -33,8 +33,8 @@ undoable. How it works: `docs/design.md` first.
   writer.
 - What memory changes on its own is applied at once, logged and undoable; the rule for what to keep is in
   the call that writes it, not in a second call (`docs/changes.md`).
-- Transcripts are cold storage: one converted copy per session id, kept by the service, never recalled by
-  default (`docs/service.md`).
+- The moment is the memory, the transcript the record: one converted copy per session id, kept by the
+  service; recall adds a few dated passages from other sessions (`docs/service.md`, "The index").
 - memory-layer never changes a client's own memory setting.
 
 ## Layout
@@ -43,8 +43,8 @@ undoable. How it works: `docs/design.md` first.
   `/wake`, `/turns`, `/note`); `settings.py` the data root's `settings.toml`, `config.py` the rest;
   `thinker.py` the model calls; `convert.py` (client) and `turns.py` (service) each session's copy;
   `transcript.py`, `summarize.py`, `ingest.py`, `worker.py`, `keep_pass.py` stretches into moments and
-  facts; `finder.py`, `repeats.py`, `still_true.py`, `night.py` the night run; `passages.py` exact
-  words; `notes.py`, `notes_import.py`, `note_files.py` notes and files; `dashboard.py`,
+  facts; `finder.py`, `repeats.py`, `still_true.py`, `night.py` the night run; `passages.py`,
+  `transcript_index.py` exact words; `notes.py`, `notes_import.py`, `note_files.py` notes and files; `dashboard.py`,
   `dashboard_http.py`, `dashboard_ui/` the read-only dashboard at `/ui`. Hooks: `wake_client.py`,
   `push_client.py`, `tool_call_hook.py`, `archive_transcript.py`.
 - The repo is the Claude Code plugin: `.claude-plugin/`, `hooks/`, `skills/` (`docs/plugin.md`,

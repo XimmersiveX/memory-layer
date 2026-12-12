@@ -50,6 +50,8 @@ SCHEMA = {
                                      fixed="every message's text goes there: set it in settings.toml yourself"),
     "embeddings.model": Setting(str, "qwen3-embedding:0.6b", fixed="changing it means re-embedding every memory"),
     "embeddings.keep_alive": Setting(str, "24h"),
+    # Passages of past sessions' own words that recall adds after its hits (docs/service.md, "The index").
+    "recall.transcript_passages": Setting(int, 2, low=0, high=8),
     "push.mode": Setting(str, "on", ("on", "shadow", "off"), env="MEMORY_LAYER_PUSH"),
     "push.max": Setting(int, 3, low=0, high=20),
     # Tuned on hand-labelled pushes with qwen3-embedding; another embedder or a weaker model

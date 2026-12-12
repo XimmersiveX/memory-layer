@@ -97,10 +97,17 @@ and the replace is logged, so `review` can undo it. If a moment is wrong, ask fo
 
 ### 3. When the detail is missing, the transcript has it
 
-A moment keeps the gist; the session's transcript keeps every word. Ask "what exactly did we say about X"
-or "look it up in the transcript", and the assistant calls `passages` with the moment's or fact's id: the
-best-matching places in that session, with the turns either side. It searches what was said, not tool
-output, and a long session takes a few seconds.
+A moment keeps the gist; the session's transcript keeps every word. Every `recall` ends with two short,
+dated passages from other sessions' transcripts, so details the summaries dropped come up on their own.
+Ask "what exactly did we say about X" or "look it up in the transcript", and the assistant calls
+`passages` with the moment's or fact's id (the best-matching places in that session, with the turns
+either side), or with no id to search every session. It searches what was said, not tool output.
+
+The index behind this (`cache/transcripts.db`) is the service's: built at its first start (about 9
+minutes for a few hundred sessions; recall works meanwhile), then kept current as sessions arrive (a
+session's newest turn is found once the next one starts or the session ends). To
+rebuild it, stop the service, delete the file and start it again. `recall.transcript_passages = 0` in
+`settings.toml` turns the passages off.
 
 ### 4. Notes are in the store
 

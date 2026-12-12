@@ -40,6 +40,9 @@ by meaning and merges in the best-matching notes, best first.
   session's last compaction, shows as one line and its slot goes to the next hit (`push_hook.in_context`,
   the one rule for push and recall). `recall` learns its session from the hook's note
   ([service.md](service.md), "Which session made a call"); a subagent's call marks nothing.
+- **Older words:** after the memories and notes, 2 dated passages of other sessions' transcripts
+  (`recall.transcript_passages`), found by meaning and by words ([service.md](service.md), "The index").
+  Not with `jog`, `library` or `kind`. They are no use of any memory.
 
 **`moments`** returns whole moments, filtered by `since`, `project` and `source`. With no query it lists
 the newest first, warm and cold alike, and logs no use (`memory.latest_moments`): search compares meaning
@@ -91,6 +94,7 @@ session. With feedback off, pushed memories stay warm through `recall` and ordin
   replay other cut-offs without guessing.
 - `system/searches.jsonl`: every `recall` and `moments` search, with `found: false` when nothing in the
   top 3 reached 0.45.
+- `system/passage_hits.jsonl`: each recall's transcript passages: session, turn, score and both ranks.
 - `system/push_labels.jsonl`: each wrap-up's labels.
 
 Before changing a cut-off, replay it on these logs (`AGENTS.md`, "Before you call it done").

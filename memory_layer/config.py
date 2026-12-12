@@ -132,6 +132,9 @@ SAME_SESSION_DUPLICATE_SIMILARITY = 0.80
 # Every recall / moments search, one line each: query, top scores, and whether anything reached
 # USE_MIN_SCORE, so a search that found nothing leaves a trace too (uses logs only hits).
 SEARCH_LOG = SYSTEM_DIR / "searches.jsonl"
+# Each recall's transcript passages (session, turn, score, both ranks), and the index's catch-ups and errors.
+PASSAGE_HITS_LOG = SYSTEM_DIR / "passage_hits.jsonl"
+INDEX_LOG = SYSTEM_DIR / "transcript_index.jsonl"
 
 # ---------- automatic recall, the push (docs/search-and-push.md) ----------
 # push_hook.py runs on every message the user sends in Code. "on": it searches,
@@ -234,6 +237,14 @@ PASSAGE_CHUNK_CHARS = 1500      # a long turn is split into pieces this long; ea
 PASSAGE_NEIGHBOR_CHARS = 400    # the turns either side of a hit, trimmed to this much, for context
 PASSAGE_MAX = 8                 # most passages one call returns
 EMBED_BATCH = 64                # texts per Ollama call in memory.embed_many (the longest session's 259 turns took 9.5 s)
+
+# ---------- the transcript index: every session's words, searched by recall (memory_layer/transcript_index.py) ----------
+# Replayed on 30 "memory doesn't have it" claims and 315 logged searches (docs/service.md, "The index").
+RECALL_PASSAGES = settings.get("recall.transcript_passages")  # passages recall adds after its hits; 0: none
+RECALL_PASSAGE_CHARS = 1000     # each shown up to this long (a piece is up to PASSAGE_CHUNK_CHARS)
+INDEX_CANDIDATES = 30           # the best this many by meaning and by keyword are fused (reciprocal rank)
+INDEX_RRF_K = 60                # reciprocal-rank constant: 1 / (K + rank)
+INDEX_EMBED_BATCH = 16          # pieces per Ollama call while indexing: a push's embedding waits behind one batch at most
 
 # ---------- the memory service (memory_layer/service.py, docs/service.md) ----------
 # One process serving the MCP tools over HTTP and the push, on this machine by default (on

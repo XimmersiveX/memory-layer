@@ -23,11 +23,11 @@ import numpy as np
 from mcp.server.mcpserver import Context, MCPServer
 from pydantic import BaseModel
 
-from memory_layer import memory, notes, passages as passages_mod, settings as settings_mod, transcript, turns
+from memory_layer import memory, notes, passages as passages_mod, settings as settings_mod, transcript, transcript_index, turns
 from memory_layer.config import (CLAUDE_PROJECTS, CLIENT, HANDOFF_DIR, PUSH_LABEL_LOG, PUSH_LOG, WRAP_UP_LOG,
                                  WRAP_UP_LOOKUP_MINUTES, WRAP_UP_RECHECK_SECONDS, WRAP_UP_REPLY,
                                  WRAP_UP_RETRY_SECONDS)
-from memory_layer.config import FEEDBACK, PUSH_LOG_TAIL, RECALL_NOTE_MINUTES, STRETCH_GAP_MINUTES, for_user  # noqa: E402
+from memory_layer.config import FEEDBACK, PASSAGE_MAX, PUSH_LOG_TAIL, RECALL_NOTE_MINUTES, STRETCH_GAP_MINUTES, for_user  # noqa: E402
 from memory_layer.config import KIND_HALF_LIFE, MEANINGFUL_HALF_LIFE  # noqa: E402
 from memory_layer.config import WAKE_MAX_CHARS, WAKE_RULES_NOTE, WAKE_RULES_WARN_CHARS  # noqa: E402
 from memory_layer.push_hook import in_context
@@ -299,6 +299,8 @@ async def recall(query: str, limit: int = 5, jog: bool = False, library: bool = 
     project / kind (note, research, source, rule) narrow the notes to one project or kind; with either,
     or library, `limit` notes are shown instead of 3.
     Memories that haven't come up for a long time go cold and are left out.
+    After them come a few passages of past sessions' own words (dated: older words, which newer memory
+    overrides), from every session but this one: they hold what a session's summary left out.
     jog=true searches only cold memory: use it when something should be known but a
     normal recall didn't find it. The top jogged memories become warm again."""
     limit = max(1, min(limit, 20))
@@ -309,7 +311,8 @@ async def recall(query: str, limit: int = 5, jog: bool = False, library: bool = 
         # next hit (to-research.md, Build C point 5). Not for a subagent: the push went to its parent. The note
         # is taken for a jog too, so none is left behind.
         found = _take_note("recall", query, ctx, RECALL_NOTE_MINUTES)
-        pushed = (in_context(found["session_id"], memory.now(), found.get("compacted"))
+        here = found["session_id"] if found else ""
+        pushed = (in_context(here, memory.now(), found.get("compacted"))
                   if found and not jog and not found.get("agent_id") else set())
         vector = memory.embed(query, query=True)
         hits = memory.search_and_use(con, query, limit=limit + len(pushed), jog=jog, vector=vector)
@@ -317,9 +320,8 @@ async def recall(query: str, limit: int = 5, jog: bool = False, library: bool = 
         note_hits = notes.for_recall(con, query, vector=vector, jog=jog, memory_found=found, library=library,
                                      project=project, kind=kind,
                                      limit=limit if (project or kind or library) else notes.RECALL_NOTES)
-        if not hits and not note_hits:
-            return "No cold memories." if jog else (
-                "No matching memories. If this should be known, try recall with jog=true.")
+        if jog and not hits and not note_hits:
+            return "No cold memories."
         shown, full = [], 0
         for s, r in hits:
             if r["id"] in pushed:
@@ -332,8 +334,13 @@ async def recall(query: str, limit: int = 5, jog: bool = False, library: bool = 
         lines = "\n".join(line for _, line in shown)
         if any(h.get("fallback") for h in note_hits):
             lines += "\n(Nothing close in memory or the notes, so the library was searched too.)"
-        return (f"From cold memory (close matches among the top {memory.USES_PER_SEARCH} are warm again now):\n{lines}"
-                if jog else lines)
+        if jog:
+            return f"From cold memory (close matches among the top {memory.USES_PER_SEARCH} are warm again now):\n{lines}"
+        if not shown:
+            lines = "No matching memories. If this should be known, try recall with jog=true."
+        # A search of the notes alone (library, kind) gets no passages; project narrows the notes, not them.
+        older = "" if (library or kind) else transcript_index.for_recall(query, vector, here)
+        return "\n\n".join(x for x in (lines, older) if x)
 
     return await _run(work)
 
@@ -371,13 +378,19 @@ async def moments(query: str = "", limit: int = 3, since: str = "", source: str 
 
 
 @server.tool()
-async def passages(id: str, query: str, limit: int = 3) -> str:
-    """Exact words from a past session's transcript, for when a moment or fact has the gist but not the
-    detail (a number, a quote, how something was decided). id: a moment's id (shown by `moments`), a
-    fact's id (shown by `recall`; it reads the session the fact came from), or a session id. query: what
-    to look for, e.g. "the METR numbers". Returns the best-matching places (default 3, up to 8), each with
-    the turns either side. Searches what was said, not tool output; a long session takes a few seconds.
-    Old chat-tab moments have no transcript."""
+async def passages(id: str = "", query: str = "", limit: int = 3) -> str:
+    """Exact words from past sessions' transcripts, for when a moment or fact has the gist but not the
+    detail (a number, a quote, how something was decided), or when memory has nothing and the words may
+    still be somewhere. id: a moment's id (shown by `moments`), a fact's id (shown by `recall`; it reads
+    the session the fact came from), or a session id; with no id, every session is searched (this one
+    included), at most one place per session. query: what to look for, e.g. "the METR numbers". Returns
+    the best-matching places (default 3, up to 8), each with the turns either side. Searches what was
+    said, not tool output. Old chat-tab moments have no transcript."""
+    if not id.strip():
+        if not query.strip():
+            return "Give a query: what to look for (e.g. \"the METR numbers\")."
+        n = max(1, min(limit, PASSAGE_MAX))
+        return await _run(lambda con: transcript_index.search_all(query, n))
     return await _run(lambda con: passages_mod.passages(con, id, query, limit))
 
 

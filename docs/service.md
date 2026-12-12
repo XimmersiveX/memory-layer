@@ -83,11 +83,12 @@ the note is there first.
 
 ## Transcripts
 
-**One converted copy per session,** uncompressed, in `memory/transcripts/<session id>.jsonl`. It is cold
-storage: nothing recalls it by default. Ingest reads it to write moments, and the `passages` tool searches
-one session's dialogue on request. It is keyed by session id, not by the client's folder name, which
-follows the machine's path. Subagent side-chains are not kept: what they find comes back as a report in
-the main session.
+**One converted copy per session,** uncompressed, in `memory/transcripts/<session id>.jsonl`. The moment
+is the memory and the copy is the record of what was said: ingest reads it to write moments, `recall` adds
+a few of its passages after its own hits (from the index below), and `passages` searches one session, or
+every session, on request. It is keyed by session id, not by the client's folder name, which follows the
+machine's path. Subagent side-chains are not kept: what they find comes back as a report in the main
+session.
 
 - **Converted on the client.** `convert.py` turns Claude Code's lines into the service's format: a
   `session` header (id, client, project), then `cwd`, `title`, `user` and `assistant` records, each with
@@ -114,6 +115,41 @@ the main session.
 - **Service down:** nothing is lost. The client's own session file is the queue; the next Stop or
   catch-up sends the rest.
 - **The log:** every request is a line in `system/turns.jsonl`.
+
+## The index
+
+**Why:** a moment keeps the gist, and `passages` used to need the moment's id to reach its words. When
+`recall` missed the moment, "memory doesn't have it" was said about things a transcript held. A replay
+over every such claim in the archive found the transcripts held the answer, fully or in part, for about a
+third of them. A low recall score didn't mark those misses: recall found something related, not the answer.
+
+**What:** `cache/transcripts.db` in the data root (`transcript_index.py`). Every session's dialogue, in
+`passages.py`'s pieces (what was said, not tool calls or output), each piece embedded once and kept in an
+FTS5 table too. A search fuses the two rankings, by meaning and by words (reciprocal rank, the best 30 of
+each, `INDEX_CANDIDATES`), and keeps at most one piece per session: meaning misses a rare name or number,
+words miss a paraphrase.
+
+- **In `recall`:** after its hits come `recall.transcript_passages` passages (default 2, 0 for none;
+  `settings.toml`), from every session but the one asking (from the hook's note), each cut to 1,000
+  characters (`RECALL_PASSAGE_CHARS`) and marked with its date and who said it. They are older words: an
+  old state that later changed comes up too, and newer memory wins over them. Not with `jog`, `library` or
+  `kind`. No index yet, or any error: the passages are left out and recall answers as before. Each recall
+  that added passages is a line in `system/passage_hits.jsonl`.
+- **In `passages`:** with no id, the best places in every session (this one included: the tool gets no
+  hook note), each with its neighbours.
+- **Finished turns only:** every turn of a session but its last, and the last too once the session has
+  ended. A reply often reaches the service in several sends (in a replay, a quarter of sends added to the
+  turn before), so the newest turn waits for the next turn or the session's end, and each turn is indexed
+  once, whole. The index only ever grows.
+- **Kept current by the service only,** on one thread: after each `/turns` append that session's newly
+  finished turns are indexed, and at start every session whose copy grew since is caught up. The first
+  build embeds every session (about 9 minutes for 425 sessions, measured); searches meanwhile see what is
+  done. Another embedding model empties the index and builds it again. Log:
+  `system/transcript_index.jsonl` (catch-ups and errors).
+- **Readers keep the vectors in memory** and read only rows added since; a rebuilt index (a new id in its
+  `meta` table) makes them start over. About 4 KB per piece: 68 MB for 16,546 pieces after five weeks.
+- **Rebuilt at will:** stop the service, delete `cache/transcripts.db`, start it. Backups may leave
+  `cache/` out.
 
 ## Transport
 

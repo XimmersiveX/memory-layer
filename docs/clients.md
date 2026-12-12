@@ -155,6 +155,8 @@ The seams a second client would meet, in general code:
   sessions and the worker follow one rule. The file is Claude Code's format; the section is plain text.
 - **`passages` by session id** accepts only ids made of hex digits and dashes (`passages.SESSION_ID`); by
   moment or fact id it takes any session.
+- **`recall`'s passages leave out the session asking** only when the hook's note names it (Claude Code's
+  PreToolUse hook); without one, a client's recall may get its own session's words back.
 - **The finder** relies on a resumed session copying its earlier messages with the same `uuid`s.
 
 ## What another client would have to provide

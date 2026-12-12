@@ -435,12 +435,12 @@ def embed(text: str, *, query: bool = False) -> np.ndarray:
     return v / (np.linalg.norm(v) + 1e-9)
 
 
-def embed_many(texts: list[str]) -> np.ndarray:
-    """Embed many stored-side texts (no query instruction), EMBED_BATCH per Ollama call; one row each,
+def embed_many(texts: list[str], batch: int = EMBED_BATCH) -> np.ndarray:
+    """Embed many stored-side texts (no query instruction), `batch` per Ollama call; one row each,
     normalized. Ollama returns nothing for an empty string, so callers pass non-empty texts only."""
     rows = []
-    for i in range(0, len(texts), EMBED_BATCH):
-        rows += _ollama().embed(model=EMBED_MODEL, input=texts[i:i + EMBED_BATCH],
+    for i in range(0, len(texts), batch):
+        rows += _ollama().embed(model=EMBED_MODEL, input=texts[i:i + batch],
                                  keep_alive=EMBED_KEEP_ALIVE)["embeddings"]
     m = np.asarray(rows, dtype=np.float32).reshape(len(texts), -1)
     return m / (np.linalg.norm(m, axis=1, keepdims=True) + 1e-9)

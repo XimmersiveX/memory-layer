@@ -32,6 +32,11 @@
 # How long Ollama keeps the embedder loaded between messages.
 # keep_alive = "24h"
 
+[recall]
+# Passages of past sessions' own words that a search adds after the memories it found, each dated (older
+# words: newer memory wins over them); 0 to 8, 0 for none. They catch what a session's summary left out.
+# transcript_passages = 2
+
 [push]
 # Memories pushed into a session when they match your message: "on", "shadow" (logged, not shown) or
 # "off". Env: MEMORY_LAYER_PUSH.

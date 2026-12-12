@@ -13,6 +13,7 @@ description: How to look things up in memory-layer - recall vs moments vs passag
 | "What's still open?", "what's left?" | `threads` (optionally `project`) |
 | "We talked about this before" and `recall` found nothing | `recall` again with `jog=true` |
 | A moment or fact has the gist but not the detail (a number, a quote, how it was decided) | `passages` with its id and what to look for |
+| Memory has nothing on it, yet it may have been said in some session | `passages` with **no id** and what to look for: every session's words |
 | What notes there are in a folder ("what's in the wiki?") | `notes_read` on the folder (`"wiki/"`, `"my-project/"`) |
 | More than 3 notes, one project's or one kind's | `recall` with `project` or `kind` (and `limit`) |
 | The exact text a research page was built from | `notes_read` a source its hit lists; `recall(library=true)` to search them |
@@ -23,10 +24,15 @@ description: How to look things up in memory-layer - recall vs moments vs passag
   cold memory and warms the top hits again.
 - **`recall` shows moments as one line.** For a moment's full summary, decisions and open items, call
   `moments` with its title as the query.
+- **`recall` ends with older words:** two dated passages from other sessions' transcripts. They often hold
+  what the memories don't (a number, a name, what was said), but they are what was true then: newer
+  memory, and what the conversation shows now, win over them.
 - **Look before saying "I don't know."** When memory says "we did this" and the detail is missing, call
   `passages(id, query)` with the moment's id (shown by `moments`) or the fact's id: it reads that
-  session's transcript and returns the exact words, with the turns either side. What was said only, not
-  tool output. Old chat-tab moments have no transcript; for a public thing (a report, news), search the web.
+  session's transcript and returns the exact words, with the turns either side. When memory has nothing
+  at all, `passages(query=...)` with no id searches every session's words before you say it isn't there.
+  What was said only, not tool output. Old chat-tab moments have no transcript; for a public thing (a
+  report, news), search the web.
 - **Order: what we have, then the library, then the web.** `recall` searches memory and our notes; the
   library (what was read from outside, untrusted) only when nothing else is found, or with
   `library=true`. A research hit lists its sources there. Before searching the web, check the wiki.

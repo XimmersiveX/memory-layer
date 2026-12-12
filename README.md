@@ -16,8 +16,9 @@ Today it works with Claude Code only ([Clients](#clients)).
   anything dated that is due.
 - **Each message brings its memories.** Every message you send is searched against memory, and up to
   three memories that match it well are put into the assistant's context with the message. No tool call.
-- **The assistant can look and save.** Tools to search (`recall`), read past sessions (`moments`), find
-  the exact words in a transcript (`passages`), save a fact (`remember`), list open threads (`threads`),
+- **The assistant can look and save.** Tools to search (`recall`, which also brings a few dated passages
+  of past sessions' own words), read past sessions (`moments`), find the exact words in a transcript
+  (`passages`), save a fact (`remember`), list open threads (`threads`),
   close a session (`wrap_up`), and read and edit notes (`notes_read`, `notes_edit`, `notes_history`).
 - **Nothing to keep track of.** Every session is captured as it goes. A stretch of work that goes quiet
   gets a short first-person summary (a moment) and the few facts worth keeping, written by the model
