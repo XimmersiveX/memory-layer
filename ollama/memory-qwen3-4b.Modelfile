@@ -1,5 +1,5 @@
 # Qwen3-4B-Instruct-2507 with a larger context window (Ollama's default context is 4096);
-# used only when THINKER = "local". 12288 = prompt + 2000 output + margin.
-# Build: ollama create memory-qwen3-4b -f ollama\memory-qwen3-4b.Modelfile
+# used only when thinker.backend = "local". 12288 = prompt + 2000 output + margin.
+# Build: ollama create memory-qwen3-4b -f ollama/memory-qwen3-4b.Modelfile
 FROM qwen3:4b-instruct-2507-q4_K_M
 PARAMETER num_ctx 12288

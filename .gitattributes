@@ -1,4 +1,4 @@
-# One line ending for the whole repo (2026-11-21). Python on Windows writes CRLF unless told
+# One line ending for the whole repo. Python on Windows writes CRLF unless told
 # otherwise, and edits kept flipping files between the two, so git counted whole files as changed.
 # Git now stores and checks out LF whatever the editor wrote.
 * text=auto eol=lf

@@ -62,7 +62,9 @@ The design and its reasons: [docs/design.md](docs/design.md). Every doc: [docs/R
 - [Ollama](https://ollama.com) with the embedding model `qwen3-embedding:0.6b`
   ([docs/daily-use.md](docs/daily-use.md#ollama)).
 - Claude Code, signed in, with `claude` on the PATH. It is the client, and the worker and the night run
-  write through `claude -p`.
+  write through `claude -p`, so they use your Claude plan: on the one machine this runs on, an ordinary
+  working day is about 15 model calls and 120,000 tokens read. Each morning's wake note gives the count
+  ([docs/daily-use.md](docs/daily-use.md#what-it-costs)).
 
 ## Install
 
@@ -99,6 +101,8 @@ bash scripts/install_plugin.sh
 - New sessions pick the plugin up. Another machine needs only the plugin, pointed at the service
   ([docs/plugin.md](docs/plugin.md)).
 - Running it, the night, Ollama, what to do after a code change: [docs/daily-use.md](docs/daily-use.md).
+- Updating it and taking it off a machine:
+  [docs/daily-use.md](docs/daily-use.md#updating-and-removing).
 
 ## Tests
 
@@ -134,6 +138,10 @@ A working system, used every day by one person. It is not packaged for others:
 - Linux only in practice.
 
 Expect to read the docs.
+
+## Contributing
+
+Bug reports from other setups help most: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License
 

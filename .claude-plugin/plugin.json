@@ -8,7 +8,7 @@
     "url": {
       "type": "string",
       "title": "Memory service address",
-      "description": "Where the memory-layer service listens, without /mcp. This machine: http://127.0.0.1:8730; a QEMU guest of it: http://10.0.2.2:8730.",
+      "description": "Where the memory-layer service listens, without /mcp. On the service's own machine: http://127.0.0.1:8730.",
       "default": "http://127.0.0.1:8730",
       "required": true
     },

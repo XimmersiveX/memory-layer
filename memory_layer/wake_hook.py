@@ -17,6 +17,10 @@ WAKE_LOG = SYSTEM_DIR / "wakes.jsonl"
 HEADER = ("From memory-layer, Claude's own long-term memory, kept locally: first how we work, the rules for every "
           f"session (change them only with `notes_edit` on {WAKE_RULES_NOTE}); then the wake note, a snapshot of "
           "what memory holds about this folder.")
+# With no rules note (a new install): the header mustn't promise rules that aren't there.
+HEADER_NO_RULES = ("From memory-layer, Claude's own long-term memory, kept locally: the wake note, a snapshot of "
+                   f"what memory holds about this folder. (No rules for every session yet: a note {WAKE_RULES_NOTE}, "
+                   "made with `notes_edit`, comes first in every session's wake.)")
 
 
 def respond(payload: dict, via: str = "service") -> str:
@@ -47,7 +51,8 @@ def fit(rules: str, note) -> tuple[str, str]:
     """HEADER, the rules and the note, under WAKE_MAX_CHARS: the full note if it fits, else the compact one
     (`note(compact)`), else that cut at a line. Returns (text, what was trimmed: '', 'compact' or 'cut')."""
     problems = settings.problems()  # a broken settings.toml shows in every session until it is fixed
-    head = HEADER + "\n\n" + ("\n".join(problems) + "\n\n" if problems else "") + (rules + "\n\n" if rules else "")
+    head = ((HEADER if rules else HEADER_NO_RULES) + "\n\n" + ("\n".join(problems) + "\n\n" if problems else "")
+            + (rules + "\n\n" if rules else ""))
     text = head + note(False)
     if len(text) <= WAKE_MAX_CHARS:
         return text, ""

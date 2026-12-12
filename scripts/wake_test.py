@@ -128,7 +128,7 @@ try:
 except (ValueError, KeyError):
     ctx = {}
 check("the client with the service down: the note, built locally", ctx.get("hookEventName") == "SessionStart"
-      and "Lay the pipe" in ctx.get("additionalContext", "") and wake_hook.HEADER in ctx["additionalContext"]
+      and "Lay the pipe" in ctx.get("additionalContext", "") and wake_hook.HEADER_NO_RULES in ctx["additionalContext"]
       and "Yard drainage" in ctx["additionalContext"],
       out.stdout.decode()[:300] + out.stderr.decode()[-500:])
 log = [json.loads(line) for line in (TEST_DATA / "system" / "wakes.jsonl").read_text().splitlines()]
@@ -180,6 +180,8 @@ con.close()
 out = json.loads(wake_hook.respond({"session_id": "s-rules", "cwd": "/home/x/dev/shop"}))
 text = out["hookSpecificOutput"]["additionalContext"]
 check("the rules first, then the wake note", text.index("test the rope") < text.index("# Memory wake note"), text[:600])
+check("...under the header that names them (without a rules note it doesn't promise any)",
+      text.startswith(wake_hook.HEADER) and "first how we work" not in wake_hook.HEADER_NO_RULES, text[:200])
 check("...saved as the last good copy", "test the rope" in wake_hook.RULES_COPY.read_text())
 log = [json.loads(line) for line in (TEST_DATA / "system" / "wakes.jsonl").read_text().splitlines()]
 check("...its size logged", log[-1]["chars"] == len(text) and log[-1]["trimmed"] == "", str(log[-1]))

@@ -201,6 +201,44 @@ Run all the tests after changing the server, store, parser, ingest, hooks, skill
 template needs a `Replay:` line in its message (`scripts/check_replay.py`; a fresh clone installs the
 check with `--install`).
 
+## What it costs
+
+Embeddings are local and free. The writing is not: the worker (a moment and its facts for each stretch
+that went quiet) and the night run (repeats, the still-true pass) call the model through `claude -p`, on
+the plan the `claude` command is signed in to. Nothing is called for a session that didn't change.
+
+- On the one machine this runs on, an ordinary working day is about 15 calls and 120,000 tokens read
+  (cache reads and writes included), 15,000 written; a quiet day 3 calls, a long one 26.
+- The morning line in the wake note gives the calls and tokens since the night before. Every call is a
+  line in `system/thinker_calls.jsonl`: time, model, purpose, tokens, seconds.
+- When the sign-in ends the calls fail, and each session waits for its next try; `claude auth status`
+  shows when that is.
+- `thinker.backend = "local"` does the writing with a local model through Ollama instead, for free
+  ([settings.md](settings.md)).
+
+## Updating and removing
+
+**Updating:** `git pull` in the clone, the lockfile's packages again if `requirements.lock.txt` changed
+(the README's step 1), then `bash scripts/night/install-units.sh`, which copies the units and restarts
+the service. A store gains its new columns when it is next opened; nothing else has to be run.
+
+**Removing:**
+
+```bash
+systemctl --user disable --now memory-night.timer memory-worker.timer memory-service.service
+rm ~/.config/systemd/user/memory-night.service ~/.config/systemd/user/memory-night.timer \
+   ~/.config/systemd/user/memory-worker.service ~/.config/systemd/user/memory-worker.timer \
+   ~/.config/systemd/user/memory-service.service
+systemctl --user daemon-reload
+claude plugin uninstall memory-layer@memory-layer
+claude plugin marketplace remove memory-layer
+rm -rf ~/.local/share/memory-layer/venv ~/.local/state/memory-layer
+```
+
+That leaves the clone and the data root. The data root (`~/.local/share/memory-layer/data`) is the memory
+itself: delete it only when the memory should be gone, since nothing else holds a copy unless you made a
+backup.
+
 ## Ollama
 
 memory-layer needs Ollama for one thing, the embedding model `qwen3-embedding:0.6b` (`embeddings.model`),
