@@ -171,6 +171,7 @@ ingest.archived_sessions = lambda: [Path("porch/s-keep-4.jsonl")]
 ingest.load = lambda path: sess4
 ingest.still_open = lambda path: False
 ingest.summarize = fake_summarize
+ingest.thinker_answers = lambda backend: True  # the thinker is up: without this, a failure asked the real one
 marked = lambda: con.execute("SELECT 1 FROM sessions WHERE session_id='s-keep-4'").fetchone() is not None  # noqa: E731
 ingest.main(["--thinker", "claude", "--model", "claude-opus-5-5"])
 check("ingest: a failed save leaves the session unmarked", asked_facts == [True] and not marked())
