@@ -113,7 +113,7 @@ rebuild it, stop the service, delete the file and start it again. `recall.transc
 
 Each project's `start-here.md`, `ideas.md` and `history.md`, the wiki and the rules note live in the store
 with every revision: outside sources in `library/`, the rest in `personal/`
-([one-store.md](one-store.md)). The assistant reads them with `notes_read` and changes them with
+([one-store.md](one-store.md); which note goes where: [notes.md](notes.md)). The assistant reads them with `notes_read` and changes them with
 `notes_edit`; there are no file copies. A project's git-ignored `notes/` link points at its files folder,
 `personal/files/<project>/` (fixtures, tools, design files; `memory_layer/note_files.py`). A Markdown
 note written there by mistake is taken into the store by the worker within 10 minutes and the file

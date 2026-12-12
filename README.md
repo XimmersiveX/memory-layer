@@ -82,7 +82,8 @@ everything missing at once, each with its fix. It installs neither Ollama nor Cl
 1. builds the venv in `~/.local/share/memory-layer/venv` from the system Python and the lockfile;
 2. pulls the embedding model `qwen3-embedding:0.6b` if Ollama doesn't have it;
 3. creates the data root `~/.local/share/memory-layer/data` if there is none, copies the settings
-   template into it and asks how the prompts should name you; an existing data root is never touched;
+   template into it, asks how the prompts should name you, and adds a short starter rules note (yours to
+   change); an existing data root is never touched;
 4. installs the service, the worker and the night timer as systemd user units, with the clone's path in
    them;
 5. installs the Claude Code plugin (`scripts/install_plugin.sh`): the MCP tools, the hooks, the skills;

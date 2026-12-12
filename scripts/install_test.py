@@ -140,6 +140,12 @@ try:
     check("full run: settings.toml from the template with the name", toml.get("user", {}).get("name") == name
           and (data / "settings.toml").read_text().startswith((ROOT / "templates/settings.toml").read_text()[:40]),
           str(toml.get("user")))
+    rules = subprocess.run([sys.executable, "-c", "from memory_layer import memory, notes; con = memory.connect(); "
+                            "n = notes.get(con, 'how-we-work.md'); print(n['kind'], n['rev']); print(n['body'])"],
+                           cwd=ROOT, env={**BASE_ENV, "MEMORY_LAYER_DATA": str(data)}, capture_output=True, text=True)
+    check("full run: the starter rules note, a rule at rev 1, as the template has it",
+          rules.stdout.startswith("rule 1\n") and (ROOT / "templates/how-we-work.md").read_text() in rules.stdout,
+          rules.stdout[:200] + rules.stderr[-300:])
     units = home / ".config/systemd/user"
     for f in ("memory-service.service", "memory-worker.service", "memory-night.service"):
         text = (units / f).read_text() if (units / f).exists() else ""

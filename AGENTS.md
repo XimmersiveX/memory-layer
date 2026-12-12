@@ -50,7 +50,7 @@ undoable. How it works: `docs/design.md` first.
 - The repo is the Claude Code plugin: `.claude-plugin/`, `hooks/`, `skills/` (`docs/plugin.md`,
   `scripts/install_plugin.sh`).
 - `scripts/`: `install.sh` the installer (`--check` the health check), tests, `run_tests.py`, `night/`
-  (systemd units), tools. `templates/settings.toml`: the commented settings file. `ollama/`: the local
+  (systemd units), tools. `templates/`: the commented settings file, the starter rules note. `ollama/`: the local
   model's Modelfile. `docs/`: how each part works and why.
 
 ## Before you call it done

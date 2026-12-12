@@ -22,7 +22,9 @@ The rules note (`wake.rules_note`, default `how-we-work.md`) lives in the person
 whole, without its front matter, with every wake. So the client's own instruction file needs no import of
 it.
 
-- With no rules note (a new install) the header says so, and how to make one: `notes_edit` on that path.
+- A new install starts with a short one, `templates/how-we-work.md`, put there by `scripts/install.sh`:
+  the few rules memory itself needs, and a place for the user's own. With no rules note the header says
+  so, and how to make one: `notes_edit` on that path.
 - Change it only with `notes_edit`, which warns past 6,000 characters (`WAKE_RULES_WARN_CHARS`) so the
   note leaves room for the wake note.
 - It keeps what every session must follow. What only some sessions need belongs in skills, which load

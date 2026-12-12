@@ -184,7 +184,13 @@ else
     MEMORY_LAYER_DATA="$data" repo_py -c 'import sys; from memory_layer import settings
 settings.write("user.name", sys.argv[1])' "$name"
   fi
-  echo "data root: $data made${name:+, user.name set}"
+  # The starter rules every session gets (templates/how-we-work.md): theirs to change with notes_edit.
+  MEMORY_LAYER_DATA="$data" repo_py -c 'import sys; from memory_layer import memory, notes
+from memory_layer.config import WAKE_RULES_NOTE
+con = memory.connect()
+notes.create(con, WAKE_RULES_NOTE, open(sys.argv[1], encoding="utf-8").read(), reason="the starter rules, from the installer")
+con.close()' "$repo/templates/how-we-work.md"
+  echo "data root: $data made${name:+, user.name set}, with the starter rules note"
 fi
 
 # 5. The units (they run this clone), then the plugin, once the service has made its token.
