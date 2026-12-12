@@ -1,7 +1,7 @@
-"""Keep pass test: the checks on facts the summary call wrote, the proposal, an
-approval saving them, and ingest proposing once per part read. No Claude calls: the facts are given.
-Uses a throwaway data folder (data/keep-pass-test), so real memory is untouched.
-Needs Ollama (embedding model only). Run: ~/.local/share/memory-layer/venv/bin/python scripts/keep_pass_test.py
+"""Stretch facts test: the checks on facts the stretch call wrote, saving them at once as one
+change, and ingest saving once per stretch. No Claude calls: the facts are given.
+Uses a throwaway data folder (data/stretch-facts-test), so real memory is untouched.
+Needs Ollama (embedding model only). Run: ~/.local/share/memory-layer/venv/bin/python scripts/stretch_facts_test.py
 """
 
 import json
@@ -12,13 +12,13 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-TEST_DATA = Path(tempfile.gettempdir()) / "memory-layer-tests" / "keep-pass-test"
+TEST_DATA = Path(tempfile.gettempdir()) / "memory-layer-tests" / "stretch-facts-test"
 shutil.rmtree(TEST_DATA, ignore_errors=True)
 TEST_DATA.mkdir(parents=True)
 os.environ["MEMORY_LAYER_DATA"] = str(TEST_DATA)  # before importing memory_layer
 sys.path.insert(0, str(ROOT))
 
-from memory_layer import ingest, keep_pass, memory  # noqa: E402
+from memory_layer import ingest, stretch_facts, memory  # noqa: E402
 from memory_layer.transcript import Session, Turn  # noqa: E402
 
 results = []
@@ -33,14 +33,14 @@ sess = Session("s-keep-1", "porch", title="Porch light", started="2026-11-26T20:
                turns=[Turn("user", "Let's hold the porch light at 40%   brightness after midnight."),
                       Turn("assistant", "Done. I also learned the dimmer’s API wants percent, not 0-255."),
                       Turn("user", "Yes, 75–80% for the battery.")])
-norm = keep_pass._norm(" ".join(t.text for t in sess.turns))
+norm = stretch_facts._norm(" ".join(t.text for t in sess.turns))
 
 # 1. Quotes: found despite spacing, case and curly quotes; two words is enough; one isn't; made-up isn't.
-check("quote with odd spacing and case", keep_pass.quote_found("hold the porch light at 40% BRIGHTNESS", norm))
-check("curly apostrophe matches straight", keep_pass.quote_found("the dimmer's API wants percent", norm))
-check("short quote (2 words)", keep_pass.quote_found("Yes, 75–80%", norm))
-check("one word is not enough", not keep_pass.quote_found("Done.", norm))
-check("invented quote not found", not keep_pass.quote_found("hold the porch light at 60%", norm))
+check("quote with odd spacing and case", stretch_facts.quote_found("hold the porch light at 40% BRIGHTNESS", norm))
+check("curly apostrophe matches straight", stretch_facts.quote_found("the dimmer's API wants percent", norm))
+check("short quote (2 words)", stretch_facts.quote_found("Yes, 75–80%", norm))
+check("one word is not enough", not stretch_facts.quote_found("Done.", norm))
+check("invented quote not found", not stretch_facts.quote_found("hold the porch light at 60%", norm))
 
 # 2. The checks: quote not found, already known, at most REVIEW_MAX_FACTS; known_before ignores later facts.
 con = memory.connect()
@@ -51,13 +51,13 @@ facts = ([{**good, "text": "Jack decided to dim the porch light to 40% after mid
           {**good, "text": "Jack decided to paint the porch red.", "quote": "paint the porch red"},
           {**good, "text": "Jack keeps the server laptop's battery between 75% and 80%.", "quote": "Yes, 75–80%"}]
          + [{**good, "text": f"Porch fact number {i} about lights and dimmers, entirely its own."} for i in range(6)])
-kept, dropped = keep_pass.check(con, sess, facts)
+kept, dropped = stretch_facts.check(con, sess, facts)
 whys = [w for _, w in dropped]
 check("invented quote dropped", any(w == "quote not found in the transcript" for w in whys), str(whys))
 check("known fact dropped", any(w.startswith("already in memory") for w in whys), str(whys))
 check("at most REVIEW_MAX_FACTS kept", len(kept) == memory.REVIEW_MAX_FACTS
       and any(w.startswith("over") for w in whys), f"{len(kept)} kept")
-kept2, dropped2 = keep_pass.check(con, sess, facts[2:3], known_before="2026-11-01T00:00:00")
+kept2, dropped2 = stretch_facts.check(con, sess, facts[2:3], known_before="2026-11-01T00:00:00")
 check("known_before: a later fact doesn't count as known", len(kept2) == 1 and not dropped2)
 
 # 2b. A fact the session saved itself is dropped even reworded (a real case: two rewordings of
@@ -70,25 +70,25 @@ reworded = {**good, "text": "Jack decided to dim the porch light to 40% after mi
 sim = memory._rank([con.execute("SELECT * FROM memories WHERE text=?", (SAVED,)).fetchone()],
                    memory.embed(reworded["text"]), 1)[0][0]
 check("the reworded fact sits between the two cutoffs",
-      keep_pass.SAME_SESSION_DUPLICATE_SIMILARITY <= sim < keep_pass.DUPLICATE_SIMILARITY, f"{sim:.2f}")
-kept_o, dropped_o = keep_pass.check(con, own, [reworded])
+      stretch_facts.SAME_SESSION_DUPLICATE_SIMILARITY <= sim < stretch_facts.DUPLICATE_SIMILARITY, f"{sim:.2f}")
+kept_o, dropped_o = stretch_facts.check(con, own, [reworded])
 check("reworded fact the session saved itself is dropped",
       not kept_o and dropped_o[0][1].startswith("already saved in this session"), str(dropped_o))
-check("...not for another session", len(keep_pass.check(con, other, [reworded])[0]) == 1)
-cutoff, keep_pass.SAME_SESSION_DUPLICATE_SIMILARITY = keep_pass.SAME_SESSION_DUPLICATE_SIMILARITY, 2.0
+check("...not for another session", len(stretch_facts.check(con, other, [reworded])[0]) == 1)
+cutoff, stretch_facts.SAME_SESSION_DUPLICATE_SIMILARITY = stretch_facts.SAME_SESSION_DUPLICATE_SIMILARITY, 2.0
 try:
-    check("(control) with the new check off it gets through", len(keep_pass.check(con, own, [reworded])[0]) == 1)
+    check("(control) with the new check off it gets through", len(stretch_facts.check(con, own, [reworded])[0]) == 1)
 finally:
-    keep_pass.SAME_SESSION_DUPLICATE_SIMILARITY = cutoff
+    stretch_facts.SAME_SESSION_DUPLICATE_SIMILARITY = cutoff
 check("known_before: the session's later saves don't count either",
-      len(keep_pass.check(con, own, [reworded], known_before="2026-11-26T20:00:00")[0]) == 1)
+      len(stretch_facts.check(con, own, [reworded], known_before="2026-11-26T20:00:00")[0]) == 1)
 G_OLD = "I paired the garage door remote by pressing the opener's learn button, and the door now opens."
 G_NEW = "Jack confirmed on 2026-11-28 that the garage door remote works after pairing."
 g_old = memory.add_fact(con, G_OLD, who="claude", status="done", session_id="s-keep-own", created="2026-11-26T20:40:00")
 g_new = memory.add_fact(con, G_NEW, who="user", status="done", session_id="s-keep-own", created="2026-11-26T20:40:17")
 memory.supersede(con, g_old, g_new)
 again = {**good, "text": "The garage door remote was paired by pressing the opener's learn button, and the door opens."}
-kept_r, dropped_r = keep_pass.check(con, own, [again])
+kept_r, dropped_r = stretch_facts.check(con, own, [again])
 check("a fact the session saved and then replaced still counts (the replaced one is what matches)",
       not kept_r and dropped_r[0][1].startswith("already saved in this session") and "learn button" in dropped_r[0][1],
       str(dropped_r))
@@ -98,7 +98,7 @@ check("a fact the session saved and then replaced still counts (the replaced one
 mid = memory.upsert_moment(con, sess.session_id, title="Porch light", summary="Jack dimmed the porch light.",
                            source="code", started=sess.started, ended=sess.ended, origin="ingest")
 before = con.execute("SELECT count(*) FROM memories WHERE kind='fact'").fetchone()[0]
-r = keep_pass.run_one(con, sess, facts[:1], mid, model="claude-opus-5-5")
+r = stretch_facts.run_one(con, sess, facts[:1], mid, model="claude-opus-5-5")
 after = con.execute("SELECT count(*) FROM memories WHERE kind='fact'").fetchone()[0]
 row = con.execute("SELECT * FROM review WHERE kind='keep_pass'").fetchone()
 payload = json.loads(row["payload"])
@@ -114,31 +114,31 @@ check("nothing waits in a queue", memory.count_open_reviews(con) == 0)
 saved_id = next(st["fade"] for st in json.loads(change["undo"]) if "fade" in st)
 memory.undo_change(con, change["id"])
 check("undo fades the saved fact, never deletes it", memory.get(con, saved_id)["strength"] == 0)
-check("nothing kept, nothing saved", keep_pass.run_one(con, sess, [], mid)["saved"] is None)
+check("nothing kept, nothing saved", stretch_facts.run_one(con, sess, [], mid)["saved"] is None)
 
 # 4. Ingest saves once per stretch: again for the same moment gets none; a later stretch (its own moment)
 #    gets its own.
-ok, line = ingest.keep_pass_line(con, sess, facts[:1], mid, "claude-opus-5-5")
-check("ingest: once per stretch", ok and line == "keep pass: already done for this part", line)
+ok, line = ingest.stretch_facts_line(con, sess, facts[:1], mid, "claude-opus-5-5")
+check("ingest: once per stretch", ok and line == "facts: already done for this part", line)
 newer = [{"text": "The porch dimmer's API takes a percent, not 0-255.", "who": "claude", "status": "lesson",
           "quote": "the dimmer's API wants percent, not 0-255"}]
 later = memory.upsert_moment(con, sess.session_id, title="Porch, later", summary="Later.", source="code",
                              started="2999-01-01T00:00:00", origin="ingest", by_stretch=True)
-ok, line = ingest.keep_pass_line(con, sess, newer, later, "claude-opus-5-5")
+ok, line = ingest.stretch_facts_line(con, sess, newer, later, "claude-opus-5-5")
 check("ingest: a later stretch gets its own", later != mid and ok and "saved" in line
       and "already" not in line, line)
 sess2 = Session("s-keep-2", "porch", turns=sess.turns)
 mid2 = memory.upsert_moment(con, "s-keep-2", title="Porch again", summary="Again.", source="code", origin="ingest")
-ok2, line2 = ingest.keep_pass_line(con, sess2, [facts[3], facts[1]], mid2, "claude-opus-5-5")
-check("ingest: line says what was saved and dropped", ok2 and line2.startswith("keep pass: 1 fact(s) saved")
+ok2, line2 = ingest.stretch_facts_line(con, sess2, [facts[3], facts[1]], mid2, "claude-opus-5-5")
+check("ingest: line says what was saved and dropped", ok2 and line2.startswith("facts: 1 saved")
       and "1 dropped (quote not found" in line2, line2)
 sess3 = Session("s-keep-3", "porch", turns=sess.turns)
 mid3 = memory.upsert_moment(con, "s-keep-3", title="Porch thrice", summary="Again.", source="code", origin="ingest")
 broken = [{"text": "Jack decided to dim the porch light at midnight, again.", "quote": "after midnight"}]  # no who
-ok3, line3 = ingest.keep_pass_line(con, sess3, broken, mid3, "claude-opus-5-5")
-check("ingest: a failed keep pass says so (the session is tried again)", not ok3 and "failed" in line3, line3)
+ok3, line3 = ingest.stretch_facts_line(con, sess3, broken, mid3, "claude-opus-5-5")
+check("ingest: a failed save says so (the session is tried again)", not ok3 and "failed" in line3, line3)
 
-# 5. Ingest's loop, with a stand-in summary call: a failed keep pass leaves the session unmarked (tried again
+# 5. Ingest's loop, with a stand-in summary call: a failed save leaves the session unmarked (tried again
 #    next run), a good one marks it, and a wrapped-up session isn't asked for facts.
 asked_facts = []
 sess4 = Session("s-keep-4", "porch", title="Porch four", started=sess.started, ended=sess.ended, turns=sess.turns)
@@ -157,7 +157,7 @@ ingest.still_open = lambda path: False
 ingest.summarize = fake_summarize
 marked = lambda: con.execute("SELECT 1 FROM sessions WHERE session_id='s-keep-4'").fetchone() is not None  # noqa: E731
 ingest.main(["--thinker", "claude", "--model", "claude-opus-5-5"])
-check("ingest: failed keep pass leaves the session unmarked", asked_facts == [True] and not marked())
+check("ingest: a failed save leaves the session unmarked", asked_facts == [True] and not marked())
 fake_facts = {"facts": facts[:1]}
 ingest.main(["--thinker", "claude", "--model", "claude-opus-5-5"])
 check("ingest: the worker's next run leaves it waiting a day", asked_facts == [True] and not marked())

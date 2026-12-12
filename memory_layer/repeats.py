@@ -15,7 +15,7 @@ run reads every lesson as new (there is no earlier check), so it also finds the 
 """
 
 from memory_layer import memory, thinker
-from memory_layer.config import REPEAT_MAX_PROPOSALS, for_user
+from memory_layer.config import REPEAT_MAX_LINKS, for_user
 
 SOURCE = "repeats"
 
@@ -65,7 +65,7 @@ def find(con, since: str, *, ask=thinker.ask) -> list[dict]:
     return out
 
 
-def run(con, since: str, *, ask=thinker.ask, limit=REPEAT_MAX_PROPOSALS) -> str:
+def run(con, since: str, *, ask=thinker.ask, limit=REPEAT_MAX_LINKS) -> str:
     """Find and link, largest groups first; returns the night record's line for this step. The first
     run (since '') links every group: a later night reads only new lessons, so a group left out of the
     first would never come back."""

@@ -53,7 +53,7 @@ The writer is the model that had the session, the one that wrote most of its rep
 when the transcript names none; `--model` overrides it. With `--thinker local` the local model writes the
 moment and no facts. The moment is stored with `upsert_moment(by_stretch=True)`: origin `ingest`, tier
 `normal`, or `detail` for a stretch of one or two turns. Then the facts are checked and saved
-(`keep_pass.run_one`), and only then is the bookmark moved: a stretch whose facts failed is done again, in
+(`stretch_facts.run_one`), and only then is the bookmark moved: a stretch whose facts failed is done again, in
 place, on the next run.
 
 **The store** (`memory.py`). The unique index `one_moment_per_stretch` is on (session id,
@@ -65,7 +65,7 @@ one of the stretch that started then, `before=` the latest from an earlier stret
 **One ingest at a time** (`system/ingest.lock`). The worker skips its run if another holds the lock; the
 night's ingest waits up to 30 minutes for a worker's run to finish.
 
-**When something fails.** After a failed summary, keep pass or read, one tiny call checks whether the
+**When something fails.** After a failed summary, fact save or read, one tiny call checks whether the
 model and Ollama answer at all. If they don't, ingest stops and the rest waits for the next run. If they
 do, the failure is that session's: it is counted in `ingest_failures` and waits `INGEST_RETRY_HOURS` (20)
 before its next try, so the worker's 10-minute runs don't use up its tries in half an hour. After
@@ -116,8 +116,8 @@ wrap-up, not one stretch. So its moment takes the place of the moments ingest wr
 ## Where to look
 
 - `memory_layer/transcript.py` (`Turn.last`, `stretch_starts`), `ingest.py`, `summarize.py`,
-  `keep_pass.py`, `worker.py`.
+  `stretch_facts.py`, `worker.py`.
 - `memory_layer/memory.py`: `upsert_moment`, `get_moment`, `cover_stretches`, `STRETCH_START`.
 - `memory_layer/server.py`: `_wrap_span`, `wrap_up`.
 - Tests: `scripts/session_test.py` (several stretches, a small tail, a wrap-up mid-session),
-  `transcript_test.py`, `keep_pass_test.py`, `one_step_test.py`.
+  `transcript_test.py`, `stretch_facts_test.py`, `one_step_test.py`.

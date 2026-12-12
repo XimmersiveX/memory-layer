@@ -1,6 +1,6 @@
 """Two processes, one memory file: a running MCP server sees what another process writes.
 
-Each Code session's server, the hooks and ingest are separate processes on data/memory.db.
+The service, the hooks and ingest are separate processes on one store.
 (With Chroma this used to fail with "Error finding id"; SQLite in WAL mode
 handles it.) Uses a throwaway data folder (data/two-process-test).
 Run: ~/.local/share/memory-layer/venv/bin/python scripts/two_process_test.py

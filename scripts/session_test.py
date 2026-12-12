@@ -143,11 +143,11 @@ check("...the wrap-up's moment kept as it was, one moment per stretch",
       [r["title"] for r in live] == ["Porch", "Porch from 08:05", "Porch from 10:40"] and live[0]["id"] == wrap
       and "NEXT s-b" in text, text)
 check("...the small tail makes none", "TAIL s-b porch (turns 9-10" in text, text)
-check("...each stretch's facts saved", "1 fact(s) saved" in text, text)
+check("...each stretch's facts saved", "facts: 1 saved" in text, text)
 from memory_layer import worker  # noqa: E402
 kept = "\n".join(worker.shown(text))
 check("the day worker keeps NEXT and TAIL for the journal (dropped until 2026-12-06)",
-      "NEXT s-b" in kept and "TAIL s-b" in kept and "fact(s) saved" in kept, kept)
+      "NEXT s-b" in kept and "TAIL s-b" in kept and "saved (undoable" in kept, kept)
 ingest.main(["--thinker", "claude"])
 check("nothing new: not read again", len(asked) == 2)
 

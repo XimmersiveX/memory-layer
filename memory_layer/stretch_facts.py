@@ -1,11 +1,12 @@
-"""The keep pass: exact facts and lessons from a session that ended without a wrap-up.
+"""A stretch's facts: what the stretch call wrote, checked in code and saved.
 
-A look back (ingest's moment) keeps the story and the decisions but loses what a wrap-up saves as separate
+A stretch's moment keeps the story and the decisions but loses what a wrap-up saves as separate
 facts: on a replay, 2 of 20 wrap-up facts came through whole and few of Claude's lessons as lessons.
-So the same call that writes the look back also writes those facts, in the
+So the same call that writes the moment also writes those facts, in the
 wrap-up's own form, each with a quote (summarize.facts_prompt; one read of the transcript), under the rule
-for what belongs in memory. This module checks them and saves what passes at once, as one `keep_pass`
-change per stretch, logged and undoable (memory.apply_now, docs/changes.md). No second call reviews them:
+for what belongs in memory. This module checks them and saves what passes at once, as one change per
+stretch, logged and undoable (memory.apply_now, docs/changes.md). The change's kind is stored as
+`keep_pass`, the name from when a separate pass wrote these facts. No second call reviews them:
 on a replay the writing call with the rule in its prompt kept 71% worth keeping, the old propose-then-judge
 path about 20%.
 
@@ -14,7 +15,7 @@ Three checks before anything is saved:
      transcript (whitespace and case aside) or the fact is dropped: no invented details;
   2. a fact memory already holds (similarity >= DUPLICATE_SIMILARITY to a live fact) is dropped, and so is
      one the session saved itself with `remember` (similarity >= SAME_SESSION_DUPLICATE_SIMILARITY to any
-     fact of that session, a replaced one too: the keep pass reads the transcript, which shows what was
+     fact of that session, a replaced one too: the stretch call reads the transcript, which shows what was
      said, not what was saved);
   3. at most REVIEW_MAX_FACTS facts.
 """
@@ -41,7 +42,7 @@ def quote_found(quote: str, text_norm: str) -> bool:
 def check(con, sess: Session, facts: list[dict], *, known_before: str | None = None):
     """(kept, dropped with why): quotes found in the transcript, nothing memory already holds or the session
     saved itself, at most REVIEW_MAX_FACTS. known_before: count only facts created before this time as known
-    (the replay, so the wrap-up's own later facts don't hide what the keep pass recovers)."""
+    (the replay, so the wrap-up's own later facts don't hide what the stretch call recovers)."""
     text_norm = _norm(to_text(sess))
     live = [r for r in con.execute("SELECT * FROM memories WHERE kind='fact' AND superseded_by IS NULL")
             if not known_before or r["created"] < known_before]
@@ -69,7 +70,7 @@ def check(con, sess: Session, facts: list[dict], *, known_before: str | None = N
 
 
 def save(con, moment_id: str, sess: Session, facts: list[dict], model: str | None, at=None) -> str | None:
-    """Save the stretch's facts at once as one keep_pass change (memory.apply_now). Returns what was saved, or
+    """Save the stretch's facts at once as one change, kind `keep_pass` (memory.apply_now). Returns what was saved, or
     None (nothing to save, or the same set was saved or undone before)."""
     if not facts:
         return None

@@ -1,6 +1,5 @@
 """Claude Code hook: send the session's new lines to the memory service's /turns (docs/service.md,
-"Transcripts"). The file keeps its old name so the hook registrations in ~/.claude/settings.json stay as
-they are; the plugin step renames it.
+"Transcripts"). The file keeps its old name; the plugin's hooks/hooks.json runs it by that name.
 
 Registered for Stop and SessionEnd, so it runs after every Claude reply in every project; Claude Code passes
 JSON on stdin with `session_id`, `transcript_path` and, on SessionEnd, `reason`. Run with `--catch-up`

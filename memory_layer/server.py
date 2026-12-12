@@ -308,8 +308,8 @@ async def recall(query: str, limit: int = 5, jog: bool = False, library: bool = 
         return f"Refused: kind must be one of {', '.join(notes.NOTE_KINDS)}, not {kind!r}."
     def work(con):
         # Memories pushed into this session and still in its context get one line, and their slot goes to the
-        # next hit (to-research.md, Build C point 5). Not for a subagent: the push went to its parent. The note
-        # is taken for a jog too, so none is left behind.
+        # next hit (docs/search-and-push.md, "Already in context"). Not for a subagent: the push went to its
+        # parent. The note is taken for a jog too, so none is left behind.
         found = _take_note("recall", query, ctx, RECALL_NOTE_MINUTES)
         here = found["session_id"] if found else ""
         pushed = (in_context(here, memory.now(), found.get("compacted"))

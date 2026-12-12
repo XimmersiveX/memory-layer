@@ -1,6 +1,7 @@
 """Claude Code UserPromptSubmit hook: automatic recall, the push (docs/search-and-push.md).
 
-Registered in ~/.claude/settings.json for UserPromptSubmit. On every message the user sends, the message
+Run for UserPromptSubmit by the memory service for its /push (push_client.py is the plugin's hook), or
+alone as that hook's fallback. On every message the user sends, the message
 is the search query: it is embedded with the same local model `recall` uses and searched the same way,
 read-only (no uses are logged, nothing gets stronger). Each message gets one line in
 <data>/system/pushes.jsonl saying what was picked (`would_push`), with the top warm hits and cold moments
@@ -139,7 +140,7 @@ def _hit(score, r) -> dict:
 def in_context(session_id: str, at: str, compacted: str | None = None, log=None) -> set[str]:
     """Memories pushed into this session that are still in its context at `at`: pushed less than
     PUSH_REPEAT_MINUTES before, and after the session's last compaction (local time, or None), which drops
-    them (to-research.md, Build C points 4-5). The push hook doesn't push these again; recall shows them as
+    them (docs/search-and-push.md, "Already in context"). The push hook doesn't push these again; recall shows them as
     one line. In shadow mode the would-be pushes count too, so the log replays the rule as it would run."""
     log = Path(log or PUSH_LOG)
     if not session_id or not log.exists():

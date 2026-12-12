@@ -1,13 +1,13 @@
-"""Invariants the standing decisions promise (AGENTS.md, "Standing decisions"), driven through the real code paths.
+"""Invariants the standing decisions promise (AGENTS.md, "Design rules the code depends on"), driven through the real code paths.
 
   1. Nothing deleted while it's built: remember (a repeat, `replaces`), fading, wrap-ups (again), thread
-     closure, approved merges, contradictions and keep passes, a rewrite, ingest again, the night judge's
-     applied changes: no fact, moment, thread, proposal, change or use row ever goes. Undoing the judge's
+     closure, approved merges, contradictions and stretch facts, a rewrite, ingest again, changes applied
+     at once: no fact, moment, thread, proposal, change or use row ever goes. Undoing those
      changes puts the pointers back exactly (supersedes, links, thread statuses). No DELETE or REPLACE INTO on
      memories or threads anywhere in memory_layer/.
   2. Every memory records its writer: remember and wrap_up (the PreToolUse hook's note from a real hook run:
      model from the transcript; or the model stated), ingest's moment (the session's model, 'thinker'), an
-     approved keep pass's facts ('stated'), the judge's changes. Model and model_from are both set or both empty.
+     approved proposal's facts ('stated'), changes applied at once. Model and model_from are both set or both empty.
   3. One converted copy per session id (/turns): the archive hook's client sending the same session twice,
      with a lost cursor, from a second file, and turns.receive given the same body twice, leave one file with
      every line once. Side-chains never reach it, and a subagent's own file is never sent or copied.
@@ -242,7 +242,7 @@ ok({memory.get_thread(con, t)["status"] for t in tids[:2]} == {"done", "dropped"
 kept("thread closure")
 
 # Proposals approved through `review` (the user's yes): merge, contradiction (rewritten fact), contradiction
-# (settled by another fact), thread closure, keep pass, repeat.
+# (settled by another fact), thread closure, keep_pass, repeat.
 D1 = memory.add_fact(con, "Jack likes oak shelves.", who="user", status="stated", model="m", model_from="stated")
 D2 = memory.add_fact(con, "Jack likes oak for shelves.", who="user", status="stated", model="m", model_from="stated")
 E1 = memory.add_fact(con, "The gate opens inward.", who="both", status="stated", model="m", model_from="stated")
@@ -348,9 +348,9 @@ wrap_facts = [memory.get(con, i) for i in ids_of("fact", "session_id=? AND origi
 ok(len(wrap_facts) == 4 and all((f["model"], f["model_from"]) == ("claude-inv-transcript", "transcript")
                                 for f in wrap_facts), "wrap_up: its facts and Claude's keeps carry the model")
 kp = memory.get(con, fact_id("The fence posts are 2.4 m apart."))
-ok((kp["model"], kp["model_from"]) == ("claude-inv-keep", "stated"), "an approved keep pass: the model that read it")
+ok((kp["model"], kp["model_from"]) == ("claude-inv-keep", "stated"), "an approved keep_pass proposal: the model that read it")
 
-# Ingest, with a stand-in summary call: the moment is written by the session's own model; its keep pass
+# Ingest, with a stand-in summary call: the moment is written by the session's own model; its facts
 # saves facts with that model at once.
 ING_SID = "ingest00-1111-2222-3333-444455556666"
 turns_in = [Turn("user", "Let's plan the garden beds. The beds should be 1.2 m wide.", "2026-12-01T09:00:00"),
@@ -381,7 +381,7 @@ ok((m["model"], m["model_from"]) == ("claude-inv-session", "thinker"), "ingest: 
 kp_row = con.execute("SELECT * FROM review WHERE kind='keep_pass' AND json_extract(payload, '$.moment')=?",
                      (m["id"],)).fetchone()
 ok(kp_row is not None and json.loads(kp_row["payload"])["model"] == "claude-inv-session"
-   and kp_row["status"] == "approved", "ingest's keep pass: saved at once, naming the model")
+   and kp_row["status"] == "approved", "ingest's stretch facts: saved at once, naming the model")
 g = memory.get(con, fact_id("Jack's garden beds are 1.2 m wide."))
 ok((g["model"], g["model_from"], g["session_id"]) == ("claude-inv-session", "stated", ING_SID),
    "...and the saved fact stores it, with the session it was said in")

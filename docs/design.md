@@ -149,7 +149,7 @@ Each part:
 |---|---|---|
 | The client: MCP entry, hooks, skills | [plugin.md](plugin.md), [clients.md](clients.md) | `.claude-plugin/`, `hooks/`, `skills/` |
 | The service, the hooks, the session copies | [service.md](service.md) | `service.py`, `server.py`, `turns.py`, `convert.py`, the four hook scripts |
-| Capture: stretches into moments and facts | [stretches.md](stretches.md) | `transcript.py`, `ingest.py`, `summarize.py`, `keep_pass.py`, `worker.py` |
+| Capture: stretches into moments and facts | [stretches.md](stretches.md) | `transcript.py`, `ingest.py`, `summarize.py`, `stretch_facts.py`, `worker.py` |
 | Search and the push | [search-and-push.md](search-and-push.md) | `memory.py`, `push_hook.py`, `passages.py` |
 | The rules and the wake note | [wake-and-rules.md](wake-and-rules.md) | `wake_hook.py`, `memory.session_wake_text` |
 | Changes applied at once, undo | [changes.md](changes.md) | `memory.apply_now`, `memory.undo_change` |

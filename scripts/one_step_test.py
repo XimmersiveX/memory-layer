@@ -21,7 +21,7 @@ TEST_DATA.mkdir(parents=True)
 os.environ["MEMORY_LAYER_DATA"] = str(TEST_DATA)  # before importing memory_layer
 sys.path.insert(0, str(ROOT))
 
-from memory_layer import ingest, keep_pass, memory, notes, server, summarize  # noqa: E402
+from memory_layer import ingest, stretch_facts, memory, notes, server, summarize  # noqa: E402
 from memory_layer.transcript import Session, Turn  # noqa: E402
 
 results = []
@@ -70,7 +70,7 @@ mid = memory.upsert_moment(con, sess.session_id, title="Porch light", summary="J
                            source="code", started=sess.started, ended=sess.ended, origin="ingest")
 fact = {"text": "Jack decided to dim the porch light to 40% after midnight.", "who": "user", "status": "decided",
         "quote": "hold the porch light at 40% brightness"}
-saved = keep_pass.save(con, mid, sess, [fact], "claude-opus-5-5")
+saved = stretch_facts.save(con, mid, sess, [fact], "claude-opus-5-5")
 stretch = con.execute("SELECT * FROM memories WHERE kind='fact' AND session_id='s-porch'").fetchone()
 check("saved at once, marked as from a stretch", saved and stretch["origin"] == "keep_pass", stretch["origin"])
 n = con.execute("SELECT count(*) FROM memories WHERE kind='fact'").fetchone()[0]
@@ -96,7 +96,7 @@ def broken(*a, **k):
 memory.add_or_reinforce = broken
 other = {**fact, "text": "Jack keeps the porch light off on full-moon nights.", "quote": "hold the porch light"}
 try:
-    keep_pass.save(con, mid, sess, [other], "claude-opus-5-5")
+    stretch_facts.save(con, mid, sess, [other], "claude-opus-5-5")
     crashed = False
 except RuntimeError:
     crashed = True
@@ -104,7 +104,7 @@ memory.add_or_reinforce = real
 check("a crash mid-way is raised", crashed)
 check("...and leaves nothing open", memory.count_open_reviews(con) == 0)
 check("...nor a fact half saved", not con.execute("SELECT 1 FROM memories WHERE text LIKE '%full-moon%'").fetchone())
-retry = keep_pass.save(con, mid, sess, [other], "claude-opus-5-5")
+retry = stretch_facts.save(con, mid, sess, [other], "claude-opus-5-5")
 check("a later try saves it", retry and retry.startswith("Saved"), str(retry))
 
 a = memory.add_fact(con, "Check the heredoc quoting before running it.", who="claude", status="lesson",

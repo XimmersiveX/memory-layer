@@ -7,8 +7,8 @@ One memory, two kinds (docs/design.md):
 Search embeds the query with the Ollama embedding model and compares it against
 every memory in numpy. At our scale (thousands) that takes milliseconds.
 
-SQLite in WAL mode is safe with several processes (each Code session's server,
-the hooks, ingest, later the curator) reading and writing the same file.
+SQLite in WAL mode is safe with several processes (the service,
+the hooks, the worker, the night run) reading and writing the same file.
 
 Strength (docs/design.md §3) is calculated when needed, never by a
 nightly job: today's strength = strength × 0.5^(days since last_used / half_life).
@@ -105,7 +105,7 @@ CREATE TABLE IF NOT EXISTS review (
     created TEXT NOT NULL,
     cites   TEXT,                          -- JSON list of the memory and thread ids it rests on
     reason  TEXT,                          -- why it was proposed, one or two sentences
-    source  TEXT,                          -- who proposed it: finder / curator / test
+    source  TEXT,                          -- what made it: keep_pass / repeats / finder / still_true / test
     decided TEXT,                          -- when it was approved, rejected or expired
     note    TEXT                           -- the user's reason, if given
 );
@@ -637,7 +637,7 @@ def upsert_moment(con, session_id: str, *, title: str, summary: str, decisions=(
     """Create or replace the moment for a session. Keeps its id and strength on replace.
 
     by_stretch (docs/stretches.md): the moment is for the stretch that started at `started`. It
-    replaces only that stretch's moment (a wrap-up again in the same stretch, a keep pass tried again); other
+    replaces only that stretch's moment (a wrap-up again in the same stretch, a stretch's facts tried again); other
     stretches keep theirs. Without it, the session's latest moment is replaced.
     model / model_from: who wrote it (_writer); a replaced moment takes the new writer.
 
@@ -1237,6 +1237,7 @@ def format_thread(r, at=None) -> str:
 # undone or rejected one is never made again. Older rows waited for a night judge; an open
 # one left from then can still be decided with `review`; unanswered ones expire after REVIEW_DAYS.
 
+# keep_pass: a stretch's facts (stretch_facts.py); the stored name is from when a separate pass wrote them.
 REVIEW_KINDS = ("merge", "thread_closure", "contradiction", "keep_pass", "repeat")
 
 
@@ -1286,7 +1287,7 @@ def _check_action(con, kind: str, action: dict) -> dict:
             return {"old": old["id"], "new": new["id"]}
         spec = _fact_spec({"text": action.get("text"), "who": action.get("who"), "status": action.get("status")})
         return {"old": old["id"], "text": spec["text"], "who": spec["who"], "status": spec["status"],
-                "model": (action.get("model") or "").strip()}  # who wrote the new text, as for a keep pass
+                "model": (action.get("model") or "").strip()}  # who wrote the new text, as for a stretch's facts
     if kind == "keep_pass":
         facts = action.get("facts") or []
         if not 1 <= len(facts) <= REVIEW_MAX_FACTS:

@@ -7,9 +7,9 @@ after the bookmark in the `sessions` table) is cut into stretches, and each clos
      session's moment so far as context: Claude via `claude -p`, or the local model with --thinker local
   2. is stored as its own dated moment (memory.upsert_moment, by_stretch): earlier stretches keep theirs,
      nothing is rewritten as the session grows
-  3. gets its keep pass: the same call writes facts, each with a quote, under the rule for what belongs in
+  3. gets its facts: the same call writes them, each with a quote, under the rule for what belongs in
      memory (told whether the project keeps its own notes); they are checked and saved at once, one change per
-     stretch, logged and undoable (memory_layer/keep_pass.py, docs/changes.md). If the keep pass fails, the
+     stretch, logged and undoable (memory_layer/stretch_facts.py, docs/changes.md). If saving them fails, the
      stretch isn't marked read and counts as a failure, tried again a day later (below).
 A later stretch with less than MIN_STRETCH_CHARS characters of dialogue ("thanks", "one more thing") makes no
 moment of its own (TAIL): the transcript keeps it. The session's last stretch waits while the copy changed in
@@ -26,7 +26,7 @@ session (the one that wrote most of its replies, from the transcript), in the co
 the local model writes it and is recorded instead. --model overrides the session's model, e.g. for an
 old session whose model claude -p no longer offers.
 
-When a session fails (its summary, its keep pass, or reading its file), one tiny call checks whether the
+When a session fails (its summary, saving its facts, or reading its file), one tiny call checks whether the
 thinker and Ollama answer at all. If they don't, ingest stops there, counts nothing, and the rest waits for
 the next run. If they do, the failure is the session's own: it is skipped (FAIL) and counted in the
 ingest_failures table and waits INGEST_RETRY_HOURS before its next try, so the 10-minute worker doesn't spend
@@ -217,23 +217,23 @@ def session_project(con, sess) -> tuple[str, bool]:
     return here.name, False
 
 
-def keep_pass_line(con, sess, facts, mid, writer) -> tuple[bool, str]:
-    """The keep pass for what no wrap-up covered (memory_layer/keep_pass.py): check the facts the summary
+def stretch_facts_line(con, sess, facts, mid, writer) -> tuple[bool, str]:
+    """A stretch's facts, for what no wrap-up covered (memory_layer/stretch_facts.py): check the facts the summary
     call wrote and save them at once, logged and undoable. Never stops ingest. Returns (ok, line): not ok
     means it failed and the session is tried again a day later, as a failure (the facts exist only in this
     call's answer). One change per stretch: `sess` is the stretch the facts come from, `mid` its moment; a
-    keep pass for that moment already means it was done."""
-    from memory_layer import keep_pass
+    saved change for that moment already means it was done."""
+    from memory_layer import stretch_facts
     if con.execute("SELECT 1 FROM review WHERE kind='keep_pass' AND status != 'failed' AND json_extract(payload, '$.moment')=?",
                    (mid,)).fetchone():
-        return True, "keep pass: already done for this part"
+        return True, "facts: already done for this part"
     try:
-        r = keep_pass.run_one(con, sess, facts, mid, model=writer)
+        r = stretch_facts.run_one(con, sess, facts, mid, model=writer)
     except Exception as e:  # noqa: BLE001
-        return False, f"keep pass failed: {e}"
+        return False, f"facts failed: {e}"
     why = "; ".join(d["why"][:60] for d in r["dropped"])
-    got = f"{len(r['kept'])} fact(s) saved (undoable in `review`)" if r["saved"] else "nothing to keep"
-    return True, f"keep pass: {got}" + (f", {len(r['dropped'])} dropped ({why})" if r["dropped"] else "")
+    got = f"{len(r['kept'])} saved (undoable in `review`)" if r["saved"] else "nothing to keep"
+    return True, f"facts: {got}" + (f", {len(r['dropped'])} dropped ({why})" if r["dropped"] else "")
 
 
 BUSY = 2  # main's return when another ingest holds the lock (the worker treats it as normal, the night as stopped)
@@ -316,7 +316,7 @@ def _main(argv=None) -> int:
             ptext = to_text(part)
             label = (f"{sid[:8]} {sess.project} (turns {a + 1}-{b} of {len(sess.turns)}, {len(ptext):,} chars, "
                      f"by {writer})")
-            # The session's moment from before this stretch (one of this stretch itself is one whose keep pass
+            # The session's moment from before this stretch (one of this stretch itself is one whose facts
             # failed: it is done again, in place).
             earlier = memory.get_moment(con, sid, before=part.started)
             if earlier is not None and len(ptext) < MIN_STRETCH_CHARS and not args.force:
@@ -331,7 +331,7 @@ def _main(argv=None) -> int:
                 continue
             t = time.perf_counter()
             try:
-                # One call writes the moment and the keep pass's facts (one read, one call).
+                # One call writes the moment and its facts (one read, one call).
                 s = summarize(part, backend=args.thinker, model=None if args.thinker == "local" else writer,
                               facts=True, earlier=earlier["title"] if earlier is not None else "",
                               project=project, has_notes=has_notes)
@@ -346,9 +346,9 @@ def _main(argv=None) -> int:
                 print(f"{verb} {label} -> '{s['title']}' [{time.perf_counter() - t:.0f}s]")
                 why = ""
                 if "facts" in s:
-                    ok, line = keep_pass_line(con, part, s["facts"], mid, writer)
+                    ok, line = stretch_facts_line(con, part, s["facts"], mid, writer)
                     print("     " + line)
-                    why = "" if ok else line  # marked only once its keep pass is done, so a failed one is tried again
+                    why = "" if ok else line  # marked only once its facts are saved, so a failed one is tried again
             except Exception as e:  # noqa: BLE001  ThinkerError, or anything else about this one session
                 why = str(e) if isinstance(e, ThinkerError) else f"{type(e).__name__}: {e}"
             if why:

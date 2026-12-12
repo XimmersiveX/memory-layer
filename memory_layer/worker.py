@@ -1,7 +1,7 @@
 """The day worker (docs/service.md): ingest every few minutes, not only at night.
 
 Each stretch of a session that has closed (quiet for STRETCH_GAP_MINUTES, or a SessionEnd mark) gets its own
-moment and keep-pass facts within minutes, while the session itself may still be going (docs/stretches.md). It is ingest itself
+moment and facts within minutes, while the session itself may still be going (docs/stretches.md). It is ingest itself
 (memory_layer/ingest.py) under ingest's own lock: if another ingest is going (the night's, or a worker's
 that runs long), this run is skipped, and the night's waits for a worker's to finish. Quiet when there is nothing to do: it prints only what it
 processed. Run: python -m memory_layer.worker (timer: scripts/night/memory-worker.timer).

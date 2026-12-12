@@ -168,7 +168,7 @@ export function modelFrom(value) {
 const ORIGIN = {
   wrap_up: 'a session’s wrap-up', remember: 'saved with remember', ingest: 'the night’s ingest of a session',
   rewrite: 'a summary rewritten from its transcript', review: 'a review proposal', migrated: 'carried over from the first store',
-  sorting: 'the sorting pass', edited: 'edited by hand', import: 'imported',
+  sorting: 'the sorting pass', keep_pass: 'saved from a stretch', edited: 'edited by hand', import: 'imported',
 };
 
 export function originName(value) {

@@ -184,7 +184,7 @@ def main() -> int:
     con.rollback()
     after = memory.get(con, f_new)["strength"], con.execute("SELECT COUNT(*) FROM uses").fetchone()[0]
     check("...so a rollback undoes both", after == before and not memory.get(con, f_new)["text"].endswith("(draft)"))
-    # Approving a keep pass while Ollama fails saves nothing, and the proposal stays open.
+    # Approving a keep_pass proposal while Ollama fails saves nothing, and the proposal stays open.
     p_two, _ = memory.propose(con, "keep_pass", {"facts": [{"text": "Jack grows tomatoes on the porch."},
                                                            {"text": "Jack waters them at dusk."}]}, source="test", at=LATER)
     real_embed, calls = memory.embed, []

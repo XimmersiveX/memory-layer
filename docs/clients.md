@@ -69,7 +69,7 @@ takes the note by tool-use id when the MCP request carries one, else the newest 
 
 **The worker and ingest** read only the copies. Stretches are cut by the records' times
 ([stretches.md](stretches.md)); the dialogue is what the user typed and the assistant's text;
-`summarize.py` builds the prompts and calls `thinker.ask`; `keep_pass.py` checks the facts against the
+`summarize.py` builds the prompts and calls `thinker.ask`; `stretch_facts.py` checks the facts against the
 copy and the store.
 
 **The night run** (`night.py`) is steps over the store: ingest again, the finder (two copies sharing

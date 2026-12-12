@@ -15,7 +15,7 @@ docs/spaces-split.md), `system/` (logs, the service token, hook notes, locks, th
 kept, never read by the memory itself), `cache/` (built from the rest and built again at will: the
 transcript index). Backups are kept outside it (scripts/snapshot_stores.py).
 
-The rule that goes with it: nothing ever creates the live root or a new live memory.db on its own,
+The rule that goes with it: nothing ever creates the live root or a new live store on its own,
 since a wrong path would start a second, empty memory unnoticed. With no root, the hooks do nothing
 and `memory.connect()` refuses (as it does when any space's store is missing); only an explicit MEMORY_LAYER_DATA (a test, a scratch run) or the
 installer makes one.
@@ -83,12 +83,6 @@ def transcripts(base: Path | None = None) -> Path:
     """The cold copies of sessions, in the memory's folder: one `<session id>.jsonl` each, in convert.py's
     format, written by the service from /turns (turns.py). A fixed place, not read from spaces.toml."""
     return (base or root()) / "memory" / "transcripts"
-
-
-def raw_transcripts(base: Path | None = None) -> Path:
-    """The raw Claude Code copies an older archive hook made before /turns: `<folder>/<session>.jsonl`,
-    frozen and no longer written. The memory reads the converted copies in transcripts()."""
-    return (base or root()) / "memory" / "transcripts-raw"
 
 
 def backup(src: Path, dst: Path) -> None:

@@ -11,7 +11,7 @@ const KINDS = {
   merge: 'Merge duplicates', thread_closure: 'Close a thread', contradiction: 'Settle a contradiction',
   keep_pass: 'Keep facts from a session', repeat: 'Link a lesson learned again',
 };
-const SOURCES = { still_true: 'the still-true pass', keep_pass: 'the keep pass', repeats: 'the repeats pass', finder: 'the duplicate finder', judge: 'the judge' };
+const SOURCES = { still_true: 'the still-true pass', keep_pass: 'the stretch step', repeats: 'the repeats pass', finder: 'the duplicate finder', judge: 'the judge' };
 
 function judgeLine(judge) {
   if (!judge) return null;  // applied at once, or open from before without a view

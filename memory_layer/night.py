@@ -3,8 +3,8 @@
   1. Ollama: on Windows, start the app the way the Start menu does if it isn't answering, and wait
      up to NIGHT_WAIT_OLLAMA_S seconds; on Linux it is a service, so only check.
   2. Ingest, a catch-up for what the day worker missed: moments for sessions that ended without a
-     wrap-up (memory_layer.ingest), and in the same call the keep pass's facts, saved at once
-     (memory_layer/keep_pass.py). It stops cleanly if Claude or Ollama can't answer, and leaves sessions
+     wrap-up (memory_layer.ingest), and in the same call its facts, saved at once
+     (memory_layer/stretch_facts.py). It stops cleanly if Claude or Ollama can't answer, and leaves sessions
      still going for the next run.
   3. The finder: exact merges of a resumed session's two moments (no language model), up to FINDER_LIMIT.
   3b. Repeats: if lessons were saved since the last check, one Claude call for lessons learned again
@@ -111,7 +111,7 @@ def _ingest_moments(con) -> dict:
 
 def _changes_since(con, last_finished: str, started: str) -> dict:
     """Changes applied at once since the night before finished (the first night: since it started), by kind
-    (keep_pass, repeat, merge): the night line's count, the day worker's keep passes included."""
+    (keep_pass, repeat, merge): the night line's count, the day worker's stretch facts included."""
     when = "c.at > ?" if last_finished else "c.at >= ?"
     return {r[0]: r[1] for r in con.execute(
         "SELECT r.kind, COUNT(*) FROM changes c JOIN review r ON r.id = c.review_id "

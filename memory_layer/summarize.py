@@ -1,4 +1,4 @@
-"""Session summaries (moments), written by the night thinker (thinker.py).
+"""Session summaries (moments), written through the thinker (thinker.py).
 
 A moment records what happened in a session: what it was about, what was decided,
 what is still open. It is written in the conversation style (SYSTEM_CONVERSATION,
@@ -77,7 +77,7 @@ Merge them into a single memory of the WHOLE session, in the same JSON format an
 
 STYLES = {"standard": (SYSTEM, COMBINE), "conversation": (SYSTEM_CONVERSATION, COMBINE_CONVERSATION)}
 
-# The keep pass (memory_layer/keep_pass.py), asked in the same call (the same read of the transcript writes
+# The stretch's facts (memory_layer/stretch_facts.py), asked in the same call (the same read of the transcript writes
 # both). Its facts are saved as written, with no review after it, so the rule for what belongs in memory is
 # in the prompt itself: the memory-keep skill's, read from the skill file so sessions and this step follow one
 # rule. Replayed on a week of stretches: 41 facts against the old prompt's 125, 71% worth keeping against

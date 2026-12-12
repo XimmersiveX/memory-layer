@@ -124,7 +124,7 @@ USES_PER_SEARCH = 3        # the top N results of recall / moments count as a us
 # each use's score and query, so tune it from those.
 USE_MIN_SCORE = 0.45
 DUPLICATE_SIMILARITY = 0.92  # remember / wrap_up: a fact this close to a live fact (warm or cold) strengthens it instead
-# Keep pass: a fact this close to one the same session saved itself (a replaced one too) is that fact
+# A stretch's facts: one this close to one the same session saved itself (a replaced one too) is that fact
 # reworded. In one review two rewordings scored 0.85 and 0.93 (the 0.93 against a fact
 # the session had replaced 17 seconds later), under or hidden from the 0.92 test above.
 SAME_SESSION_DUPLICATE_SIMILARITY = 0.80
@@ -166,7 +166,7 @@ SHORT_SESSION_TIER = "detail"  # ...start at 15 days. Nothing is skipped: use li
 # A stretch ends after this many quiet minutes (docs/stretches.md): until then its last stretch is still going
 # (otherwise ingest can summarize the very session that started it).
 STRETCH_GAP_MINUTES = settings.get("capture.stretch_gap")
-INGEST_MAX_TRIES = 3   # tries, a day apart, a session may fail (summary, keep pass, reading it) before ingest gives up on it
+INGEST_MAX_TRIES = 3   # tries, a day apart, a session may fail (summary, saving its facts, reading it) before ingest gives up on it
 INGEST_RETRY_HOURS = 20  # after a failure a session waits this long, so the worker's 10-minute runs count as one try a day
 MIN_STRETCH_CHARS = 4000  # a later stretch with less new dialogue than this makes no moment of its own
 
@@ -184,12 +184,12 @@ STILL_TRUE_MIN_SCORE = 0.65  # a newer memory below this isn't on the same subje
 STILL_TRUE_BATCH = 10        # facts per Claude call
 STILL_TRUE_CALLS = 3         # calls a night; the rest wait a night
 
-# ---------- the thinker and summaries (memory_layer/thinker.py, summarize.py, keep_pass.py) ----------
+# ---------- the thinker and summaries (memory_layer/thinker.py, summarize.py, stretch_facts.py) ----------
 CLAUDE_TIMEOUT_S = 900  # one claude -p call
 # ~4 chars per token. Local model: 12,288 tokens of context; leave room for the prompt and the answer.
 # Claude: 200k tokens of context; ~100k of dialogue leaves plenty of room. Nearly every session fits whole.
 CHUNK_CHARS = {"local": 24_000, "claude": 400_000}
-MIN_QUOTE_WORDS = 2  # a keep-pass quote this long at least; 4 dropped true facts with short quotes ("Yes, 75-80%")
+MIN_QUOTE_WORDS = 2  # a stretch fact's quote this long at least; 4 dropped true facts with short quotes ("Yes, 75-80%")
 
 # ---------- the push hook's log and the wrap-up lookup (push_hook.py, server.py, transcript.py) ----------
 RECALL_NOTE_MINUTES = 1            # recall takes only a hook note this fresh (queries repeat; a stray note must not cross sessions)
@@ -212,10 +212,10 @@ REPEAT_LESSON_SCORE = 0.80  # a new lesson this close to a lesson from another s
                             # sessions, all real repeats; 0.79 was already two different lessons. Most repeats score
                             # lower (0.40-0.70: same mistake, other topic), so the night's repeat step reads for those.
 REVIEW_DAYS = 14            # an unanswered proposal expires after this
-REVIEW_MAX_FACTS = 6        # facts one stretch's keep pass saves at most
+REVIEW_MAX_FACTS = 6        # facts saved from one stretch at most
 INGEST_LOCK_STALE_HOURS = 3   # an ingest lock this old is a crashed run's (a whole night's ingest takes well under that)
 NIGHT_INGEST_WAIT_S = 1800  # the night's ingest waits this long for a day worker's run to finish (memory_layer/worker.py)
-REPEAT_MAX_PROPOSALS = 5    # repeat proposals a night (memory_layer/repeats.py); the first night proposes all it finds
+REPEAT_MAX_LINKS = 5        # repeat groups linked a night (memory_layer/repeats.py); the first night links all it finds
 NIGHT_SHOWN_HOURS = 36      # the wake note shows the last night run this long after it finished
 WAKE_MOMENTS = 5            # sessions in the wake note
 WAKE_THREADS = 8            # open threads in the wake note
