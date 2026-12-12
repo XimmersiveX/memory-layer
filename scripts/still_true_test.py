@@ -111,6 +111,15 @@ def main() -> int:
     line = memory.night_line({"finished": NIGHT, "still_true": out})
     check("morning line", "still-true: 2 stale fact(s) sorted (undoable in `review`), 1 need a look" in line,
           line)
+    check("the check's id kept in the night's counts", out["check_ids"] == [short(fence)], str(out))
+    rec = {"finished": NIGHT, "still_true": out}
+    check("with the store, an open check still counts", "1 need a look" in memory.night_line(rec, con))
+    con.execute("UPDATE memories SET superseded_by=? WHERE id=?", (shed, fence))
+    line = memory.night_line(rec, con)
+    check("a check settled since the night counts no longer", "0 need a look" in line, line)
+    old = {"finished": NIGHT, "still_true": {"applied": 0, "check": 1}}
+    check("an older record without ids keeps its count", "1 need a look" in memory.night_line(old, con))
+    con.execute("UPDATE memories SET superseded_by=NULL WHERE id=?", (fence,))
 
     # 3. read once, again when something newer comes
     again = {f["id"] for f, _ in still_true.candidates(con, NIGHT2)}

@@ -135,7 +135,7 @@ def run(con, *, ask=thinker.ask, model: str = JUDGE_MODEL, calls: int = STILL_TR
     at = at or memory.now()
     found = candidates(con, at)
     out = {"candidates": len(found), "read": 0, "applied": 0, "kept": 0, "check": 0, "refused": 0,
-           "verdicts": []}
+           "check_ids": [], "verdicts": []}
     found = found[:calls * STILL_TRUE_BATCH]
     for i in range(0, len(found), STILL_TRUE_BATCH):
         batch = found[i:i + STILL_TRUE_BATCH]
@@ -157,6 +157,8 @@ def run(con, *, ask=thinker.ask, model: str = JUDGE_MODEL, calls: int = STILL_TR
                 continue
             outcome, detail = apply(con, f, v, answered_by, at)
             out[outcome] += 1
+            if outcome == "check":  # the wake note counts only those still open (memory.open_checks)
+                out["check_ids"].append(f["id"][:memory.SHORT_ID])
             with open(LOG, "a", encoding="utf-8") as fh:
                 fh.write(json.dumps({"at": at, "id": f["id"], "action": v["action"], "why": v.get("why", ""),
                                      "result": f"{outcome} {detail}".strip(), "model": answered_by},

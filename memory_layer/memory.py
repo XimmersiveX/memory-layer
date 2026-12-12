@@ -1751,9 +1751,20 @@ def _tokens(n: int) -> str:
 CHANGE_WORDS = {"keep_pass": "stretch fact sets saved", "repeat": "repeat(s) linked", "merge": "merge(s)"}
 
 
-def night_line(rec) -> str:
+def open_checks(con, st: dict) -> int:
+    """How many of the night's still-true checks are still open: their fact not replaced since. A record from
+    before check_ids were kept gives its count as it was."""
+    ids = st.get("check_ids")
+    if ids is None or con is None:
+        return st.get("check", 0)
+    return sum(1 for i in ids if con.execute(
+        "SELECT 1 FROM memories WHERE id LIKE ? AND superseded_by IS NULL", (i + "%",)).fetchone())
+
+
+def night_line(rec, con=None) -> str:
     """The morning note in one line: what the last night run did, and the changes applied at once since the
-    night before (the day's stretch facts included)."""
+    night before (the day's stretch facts included). With con, a still-true check settled since counts no
+    longer."""
     when = (rec.get("finished") or rec.get("started") or "")[:16].replace("T", " ")
     moments = rec.get("new_moments") or []
     bits = []
@@ -1766,9 +1777,10 @@ def night_line(rec) -> str:
         bits.append("applied since the night before: " + ", ".join(
             f"{n} {CHANGE_WORDS.get(k, k)}" for k, n in sorted(applied.items())) + " (each undoable in `review`)")
     st = rec.get("still_true") or {}
-    if st.get("applied") or st.get("check"):
+    checks = open_checks(con, st)
+    if st.get("applied") or checks:
         bits.append(f"still-true: {st.get('applied', 0)} stale fact(s) sorted (undoable in `review`), "
-                    f"{st.get('check', 0)} need a look at the machine (system/still_true.jsonl)")
+                    f"{checks} need a look at the machine (system/still_true.jsonl)")
     text = ", ".join(bits) if bits else "nothing new"
     if (c := rec.get("claude") or {}).get("calls"):  # since the night before, the day worker's too (settings.md)
         text += (f"; Claude since the night before: {c['calls']} call{'s' if c['calls'] != 1 else ''}, "
@@ -1900,12 +1912,12 @@ def _handover_lines(h, last) -> list[str]:
     return lines + [""]
 
 
-def _queue_lines(at) -> list[str]:
+def _queue_lines(con, at) -> list[str]:
     """The night run's line."""
     lines = []
     night = _night_record(at)
     if night:
-        lines += [night_line(night), ""]
+        lines += [night_line(night, con), ""]
     return lines
 
 
@@ -1925,7 +1937,7 @@ def wake_text(con, at=None) -> str:
     h = next((r for r in latest_moments(con, limit=50) if json.loads(r["details"] or "{}").get("next_session")), None)
     if h is not None:
         lines += _handover_lines(h, latest[0] if latest else None)
-    lines += _queue_lines(at)
+    lines += _queue_lines(con, at)
     if len(latest) > 1:
         lines.append("**Before that:**")
         lines += [f"- {moment_started(r):%Y-%m-%d %H:%M} ({_where(r)}): {r['title']}" for r in latest[1:]]
@@ -1960,7 +1972,7 @@ def session_wake_text(con, folder: str, *, last=_UNSET, handover=None, at=None, 
     if handover is not None:
         lines += _handover_lines(handover, last)
     if key == WAKE_HOME_PROJECT:
-        lines += _queue_lines(at)
+        lines += _queue_lines(con, at)
     due = due_threads(con, at)[:WAKE_DUE_THREADS]
     today = _parse(at).strftime("%Y-%m-%d")
     if due:

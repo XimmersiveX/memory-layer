@@ -72,7 +72,9 @@ behind it. Nothing is deleted. A fact already replaced can't be sorted.
   words or decision changes only when newer memory shows the user changed it, never on something the
   assistant merely said.
 - **The log:** every verdict is a line in `system/still_true.jsonl`. A fact is read again only when a
-  newer memory has come since its last read. The morning line gives the counts.
+  newer memory has come since its last read. The morning line gives the counts; the night's record keeps
+  the `check` facts' ids, so a check whose fact has been replaced since no longer counts
+  (`memory.open_checks`).
 - **If the model can't answer,** the pass stops at that call and the rest are read the next night.
 - **By hand:** `python -m memory_layer.still_true --list` lists tonight's candidates without a model call;
   `--dry-run` reads and decides without changing or logging anything.

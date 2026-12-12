@@ -255,7 +255,7 @@ def overview(con, at=None) -> dict:
         "live_by_status": by("status", [c for c in live if c["kind"] == "fact"]),
         "live_by_model": by("model", live), "live_by_who": by("who", [c for c in live if c["kind"] == "fact"]),
         "going_cold": soon, "most_used": used, "recent": recent,
-        "night": {"record": night, "line": memory.night_line(night) if night else None},
+        "night": {"record": night, "line": memory.night_line(night, con) if night else None},
     }
 
 
