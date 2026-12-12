@@ -37,6 +37,9 @@ changes are stored under the kind `keep_pass`, the name from when a separate pas
 - **Saved as one change per stretch** (`stretch_facts.save`), each fact through `add_or_reinforce` with origin
   `keep_pass`, the stretch's moment as its source and the writing model recorded. All facts are embedded
   first, so a failure saves none.
+- **Every stretch read is logged** in `system/stretch_facts.jsonl`: each fact the call wrote with its
+  quote, kept or dropped and why, and whether the kept ones were saved. A stretch with no facts is a line
+  too, so the log counts stretches as well as drops.
 - **Only the `claude` backend writes facts.** With the local model a stretch gets its moment and no facts.
 
 Why no second call: a second reader mostly caught what the writer was never told, at twice the cost. So

@@ -116,6 +116,22 @@ memory.undo_change(con, change["id"])
 check("undo fades the saved fact, never deletes it", memory.get(con, saved_id)["strength"] == 0)
 check("nothing kept, nothing saved", stretch_facts.run_one(con, sess, [], mid)["saved"] is None)
 
+# 3b. The log: one line per stretch read, with what was kept, what was dropped and why; a dry run leaves none.
+lines = [json.loads(x) for x in stretch_facts.LOG.read_text(encoding="utf-8").splitlines()]
+check("one line per run", len(lines) == 2 and lines[0]["session"] == sess.session_id and lines[0]["moment"] == mid,
+      str(len(lines)))
+check("the kept fact with its quote, saved", lines[0]["saved"] and lines[0]["model"] == "claude-opus-5-5"
+      and lines[0]["kept"][0]["text"].startswith("Jack decided to dim") and bool(lines[0]["kept"][0]["quote"]), str(lines[0]))
+check("a stretch with no facts is a line too", lines[1]["kept"] == [] and lines[1]["dropped"] == [] and not lines[1]["saved"])
+r_drop = stretch_facts.run_one(con, sess, [{"text": "Jack painted the porch red.", "who": "user", "status": "stated",
+                                             "quote": "I painted the whole porch red"}], mid)
+last = json.loads(stretch_facts.LOG.read_text(encoding="utf-8").splitlines()[-1])
+check("a dropped fact is logged with why", not r_drop["kept"] and last["dropped"][0]["why"].startswith("quote not found")
+      and last["dropped"][0]["quote"] == "I painted the whole porch red" and not last["saved"], str(last))
+n_lines = len(stretch_facts.LOG.read_text(encoding="utf-8").splitlines())
+stretch_facts.run_one(con, sess, facts[:1], mid, dry_run=True)
+check("a dry run logs nothing", len(stretch_facts.LOG.read_text(encoding="utf-8").splitlines()) == n_lines)
+
 # 4. Ingest saves once per stretch: again for the same moment gets none; a later stretch (its own moment)
 #    gets its own.
 ok, line = ingest.stretch_facts_line(con, sess, facts[:1], mid, "claude-opus-5-5")

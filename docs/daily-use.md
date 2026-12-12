@@ -11,8 +11,8 @@ Why things are this way: [design.md](design.md). How each part works: the docs l
 - one folder per space: `memory/` (`store.db`, `transcripts/`), `personal/` (`store.db` for notes,
   `files/`), `library/` (`store.db` for outside sources);
 - `system/`: the logs (`pushes.jsonl`, `searches.jsonl`, `wakes.jsonl`, `turns.jsonl`, `wrapups.jsonl`,
-  `hook_calls.jsonl`, `thinker_calls.jsonl`, `still_true.jsonl`), `service.token`, `night.json`,
-  `night_runs.jsonl`, the locks and `handoff/`;
+  `hook_calls.jsonl`, `thinker_calls.jsonl`, `still_true.jsonl`, `stretch_facts.jsonl`), `service.token`,
+  `night.json`, `night_runs.jsonl`, the locks and `handoff/`;
 - `lab/`: experiments and evidence, never read by the memory itself.
 
 **Backups** live outside the data root. `scripts/snapshot_stores.py <data root> <dest>` copies every store

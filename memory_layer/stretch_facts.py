@@ -18,16 +18,23 @@ Three checks before anything is saved:
      fact of that session, a replaced one too: the stretch call reads the transcript, which shows what was
      said, not what was saved);
   3. at most REVIEW_MAX_FACTS facts.
+
+Every stretch read leaves one line in system/stretch_facts.jsonl (LOG): what the call wrote, what was kept
+and what was dropped, with why. The worker's printed line only reaches the journal, which doesn't last.
 """
 
+import json
 import re
 
 from memory_layer import memory
 from memory_layer.config import DUPLICATE_SIMILARITY
 from memory_layer.config import MIN_QUOTE_WORDS
-from memory_layer.config import SAME_SESSION_DUPLICATE_SIMILARITY
+from memory_layer.config import SAME_SESSION_DUPLICATE_SIMILARITY, SYSTEM_DIR
 from memory_layer.transcript import Session, to_text
 
+
+
+LOG = SYSTEM_DIR / "stretch_facts.jsonl"
 
 
 def _norm(s: str) -> str:
@@ -91,4 +98,23 @@ def run_one(con, sess: Session, asked: list[dict], moment_id: str | None, *, mod
     saved = None
     if kept and moment_id and not dry_run:
         saved = save(con, moment_id, sess, kept, model)
+    if not dry_run:
+        _log(sess, moment_id, model, kept, dropped, saved)
     return {"asked": asked, "kept": kept, "dropped": [{"fact": f, "why": w} for f, w in dropped], "saved": saved}
+
+
+def _log(sess: Session, moment_id: str | None, model: str | None, kept, dropped, saved) -> None:
+    """One line for a stretch: each fact the call wrote with its quote, kept or dropped (and why), and whether
+    the kept ones were saved (not when the same set was saved or undone before). A log that can't be written
+    never fails the stretch: its facts are saved by then."""
+    def fact(f, **more):
+        return {"text": f.get("text", ""), "who": f.get("who", ""), "status": f.get("status", ""),
+                "quote": f.get("quote", ""), **more}
+    entry = {"at": memory.now(), "session": sess.session_id, "moment": moment_id or "", "model": model or "",
+             "kept": [fact(f) for f in kept], "dropped": [fact(f, why=why) for f, why in dropped],
+             "saved": saved is not None}
+    try:
+        with open(LOG, "a", encoding="utf-8") as fh:
+            fh.write(json.dumps(entry, ensure_ascii=False) + "\n")
+    except OSError:
+        pass
