@@ -279,9 +279,8 @@ On Linux Ollama usually runs as a system service: `systemctl status ollama`, log
 
 ## Windows
 
-Untested. `scripts/night/register-windows.ps1` registers the night run as a scheduled task, and the code
-has a few Windows paths left (the night starts the Ollama app if it isn't answering), but nothing there
-is kept working.
+Untested, and nothing installs it there: the units are systemd's. The code has a few Windows paths left
+(the night starts the Ollama app if it isn't answering), but nothing there is kept working.
 
 ## Where to look
 

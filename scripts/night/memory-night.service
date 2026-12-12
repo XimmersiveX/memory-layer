@@ -1,5 +1,5 @@
-# memory-layer's night run on Linux, a systemd user unit (memory_layer/night.py; on Windows it is the scheduled task
-# "memory-layer night run", scripts/night/register-windows.ps1). Install: scripts/night/install-units.sh.
+# memory-layer's night run on Linux, a systemd user unit (memory_layer/night.py). Install:
+# scripts/night/install-units.sh.
 [Unit]
 Description=memory-layer night run (ingest, finder, repeats, morning note)
 After=network-online.target
