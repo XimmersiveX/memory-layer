@@ -133,3 +133,7 @@ A working system, used every day by one person. It is not packaged for others:
 - Linux only in practice.
 
 Expect to read the docs.
+
+## License
+
+Apache-2.0: [LICENSE](LICENSE).

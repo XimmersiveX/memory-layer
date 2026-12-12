@@ -3,6 +3,7 @@
   "version": "0.1.0",
   "description": "Claude's long-term memory for Claude Code: the memory tools, the hooks that wake, push to and capture every session, and the memory skills. Talks to a memory-layer service (docs/plugin.md).",
   "author": {"name": "XimmersiveX"},
+  "license": "Apache-2.0",
   "userConfig": {
     "url": {
       "type": "string",
