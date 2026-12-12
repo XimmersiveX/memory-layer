@@ -1,0 +1,45 @@
+# Every test (scripts/run_tests.py) on a clean Ubuntu machine. Most tests embed, so Ollama runs beside
+# the job as a container and the embedding model is pulled first. No test calls a model through Claude.
+name: tests
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        python: ["3.12", "3.14"]
+    services:
+      ollama:
+        image: ollama/ollama
+        ports:
+          - 11434:11434
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: requirements.lock.txt
+      - name: The pinned packages
+        run: pip install -r requirements.lock.txt
+      - name: The shell scripts parse
+        run: |
+          for f in scripts/install.sh scripts/install_plugin.sh scripts/night/install-units.sh; do bash -n "$f"; done
+          sh -n hooks/run
+      - name: The embedding model
+        run: |
+          model="$(python -c 'from memory_layer.config import EMBED_MODEL; print(EMBED_MODEL)')"
+          for _ in $(seq 60); do curl -fsS http://127.0.0.1:11434/api/version >/dev/null && break; sleep 1; done
+          curl -fsS http://127.0.0.1:11434/api/pull -d "{\"model\": \"$model\", \"stream\": false}"
+      - name: The tests
+        run: |
+          git config --global user.name ci
+          git config --global user.email ci@example.invalid
+          python scripts/run_tests.py
