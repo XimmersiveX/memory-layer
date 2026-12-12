@@ -14,7 +14,7 @@ Finished turns only: every turn of a session but its last, and the last too once
 reply often reaches the service in several sends (a quarter of sends add to the turn before), and a turn
 that can't change is indexed once, so the index only ever grows and a reader just reads the rows added since.
 
-One file, `cache/transcripts.db` in the data root: built from the transcripts, so it can be deleted and
+One file, `cache/transcript_index.db` in the data root: built from the transcripts, so it can be deleted and
 built again (the service rebuilds it at start). Only the service writes it, on one thread: after each
 /turns append (`schedule`), and at start for every session whose copy grew since (`schedule_all`).
 """
@@ -55,7 +55,7 @@ WORD = re.compile(r"\w+")
 
 
 def path():
-    return data_root.cache() / "transcripts.db"
+    return data_root.cache() / "transcript_index.db"
 
 
 def connect(create: bool = False) -> sqlite3.Connection | None:

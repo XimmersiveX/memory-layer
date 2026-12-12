@@ -1,6 +1,6 @@
 """Transcript index test: every session's words, searched by recall (memory_layer/transcript_index.py).
 
-  1. Building: every ended session's dialogue in pieces, in cache/transcripts.db; a copy that hasn't changed
+  1. Building: every ended session's dialogue in pieces, in cache/transcript_index.db; a copy that hasn't changed
      is skipped; nothing is made without a data root.
   2. The search: meaning and keyword rankings fused; a made-up word only keyword search can find; at most
      one piece per session; the asking session left out.
@@ -87,7 +87,7 @@ con = ti.connect(create=True)
 read, added = ti.catch_up(con)
 check("catch-up reads every session and indexes each ended one's turns", read == 3 and added == count(con) == 8,
       f"{read} {added}")
-check("in the data root's cache folder", ti.path() == TEST_DATA / "cache" / "transcripts.db" and ti.path().exists())
+check("in the data root's cache folder", ti.path() == TEST_DATA / "cache" / "transcript_index.db" and ti.path().exists())
 check("an unchanged copy is skipped", ti.update(con, GARDEN) == 0)
 saved = os.environ["MEMORY_LAYER_DATA"]
 os.environ["MEMORY_LAYER_DATA"] = str(TEST_DATA / "no-such-root")

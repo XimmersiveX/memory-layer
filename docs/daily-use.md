@@ -103,7 +103,7 @@ Ask "what exactly did we say about X" or "look it up in the transcript", and the
 `passages` with the moment's or fact's id (the best-matching places in that session, with the turns
 either side), or with no id to search every session. It searches what was said, not tool output.
 
-The index behind this (`cache/transcripts.db`) is the service's: built at its first start (about 9
+The index behind this (`cache/transcript_index.db`) is the service's: built at its first start (about 9
 minutes for a few hundred sessions; recall works meanwhile), then kept current as sessions arrive (a
 session's newest turn is found once the next one starts or the session ends). To
 rebuild it, stop the service, delete the file and start it again. `recall.transcript_passages = 0` in

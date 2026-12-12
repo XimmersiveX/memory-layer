@@ -123,7 +123,7 @@ session.
 over every such claim in the archive found the transcripts held the answer, fully or in part, for about a
 third of them. A low recall score didn't mark those misses: recall found something related, not the answer.
 
-**What:** `cache/transcripts.db` in the data root (`transcript_index.py`). Every session's dialogue, in
+**What:** `cache/transcript_index.db` in the data root (`transcript_index.py`). Every session's dialogue, in
 `passages.py`'s pieces (what was said, not tool calls or output), each piece embedded once and kept in an
 FTS5 table too. A search fuses the two rankings, by meaning and by words (reciprocal rank, the best 30 of
 each, `INDEX_CANDIDATES`), and keeps at most one piece per session: meaning misses a rare name or number,
@@ -148,7 +148,7 @@ words miss a paraphrase.
   `system/transcript_index.jsonl` (catch-ups and errors).
 - **Readers keep the vectors in memory** and read only rows added since; a rebuilt index (a new id in its
   `meta` table) makes them start over. About 4 KB per piece: 68 MB for 16,546 pieces after five weeks.
-- **Rebuilt at will:** stop the service, delete `cache/transcripts.db`, start it. Backups may leave
+- **Rebuilt at will:** stop the service, delete `cache/transcript_index.db`, start it. Backups may leave
   `cache/` out.
 
 ## Transport
