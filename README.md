@@ -70,7 +70,7 @@ The design and its reasons: [docs/design.md](docs/design.md). Every doc: [docs/R
 ## Install
 
 ```bash
-git clone <this repo> memory-layer       # any folder
+git clone https://github.com/XimmersiveX/memory-layer.git       # into any folder
 cd memory-layer
 bash scripts/install.sh                  # --name NAME to skip the name question
 ```
@@ -131,8 +131,8 @@ What is general, what is Claude-specific, and what a new client would have to pr
 
 ## Status
 
-A working system, used every day by one person, and installed on one machine. It is not packaged for
-others:
+A working system, used every day by one person. It has been installed on two machines, both the same
+Linux distribution; its tests also run on Ubuntu. It is not packaged for others:
 
 - tuned on one person's sessions: the cut-offs are settings, with those numbers as defaults;
 - Linux only in practice;
