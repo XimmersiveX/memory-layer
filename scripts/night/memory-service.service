@@ -6,6 +6,7 @@ Description=memory-layer memory service (MCP over HTTP, the push)
 After=network-online.target
 
 [Service]
+# install-units.sh writes the clone's own path here; this default is used only when copied by hand.
 WorkingDirectory=%h/Work/memory-layer
 Environment=PYTHONWARNINGS=ignore
 Environment=MEMORY_LAYER_CLIENT=code

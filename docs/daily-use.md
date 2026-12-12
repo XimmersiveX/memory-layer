@@ -218,9 +218,10 @@ the plan the `claude` command is signed in to. Nothing is called for a session t
 
 ## Updating and removing
 
-**Updating:** `git pull` in the clone, the lockfile's packages again if `requirements.lock.txt` changed
-(the README's step 1), then `bash scripts/night/install-units.sh`, which copies the units and restarts
-the service. A store gains its new columns when it is next opened; nothing else has to be run.
+**Updating:** `git pull` in the clone, then `bash scripts/install.sh`. It reinstalls the packages if
+`requirements.lock.txt` changed, rewrites the units, restarts the service, reinstalls the plugin and ends
+with the health check ([Checking an install](#checking-an-install)). The data root is left as it is: a
+store gains its new columns when it is next opened, and nothing else has to be run.
 
 **Removing:**
 
@@ -238,6 +239,14 @@ rm -rf ~/.local/share/memory-layer/venv ~/.local/state/memory-layer
 That leaves the clone and the data root. The data root (`~/.local/share/memory-layer/data`) is the memory
 itself: delete it only when the memory should be gone, since nothing else holds a copy unless you made a
 backup.
+
+## Checking an install
+
+`bash scripts/install.sh --check` runs only the health check and changes nothing. It checks the venv, the
+data root, that the service answers and has made its token, one embedding as the service makes them, that the service is active
+and both timers are enabled, that a unit finds `claude` (`thinker.claude_exe`, else systemd's PATH), the
+plugin, and one tiny `claude -p` call, so it spends one small model call. A full install and a re-run end with the same check. Its output is what a bug report needs
+([CONTRIBUTING.md](../CONTRIBUTING.md)).
 
 ## Ollama
 
@@ -263,11 +272,14 @@ On Linux Ollama usually runs as a system service: `systemctl status ollama`, log
 
 - **The data root** is the live memory. Keep it on an encrypted disk, readable by its user only, and
   never edit it by hand. `data_root.py` never creates a missing one, so a missing data root means no
-  memory, not a new empty one; only naming it in `MEMORY_LAYER_DATA` makes one (the tests do, each in a
-  temp folder).
-- **The venv:** `~/.local/share/memory-layer/venv`, Python 3.12, the lockfile's packages minus `pywin32`.
-  The system `python3` runs the hooks on a machine with only the plugin, and fails the store tests.
-- **The clone:** the units expect it at `~/Work/memory-layer` (`WorkingDirectory` in `scripts/night/`).
+  memory, not a new empty one; only naming it in `MEMORY_LAYER_DATA` makes one (`scripts/install.sh` does,
+  once, when there is none; the tests do, each in a temp folder).
+- **The venv:** `~/.local/share/memory-layer/venv`, built by `scripts/install.sh` from the system Python
+  (3.12 or newer) and the lockfile's packages. The system `python3` runs the hooks on a machine with only
+  the plugin, and fails the store tests.
+- **The clone** can live anywhere. The units carry its path, written into them by
+  `scripts/night/install-units.sh`; a clone that moved needs `bash scripts/install.sh` again, which also
+  points the plugin at the new folder.
 - **`claude` on the units' PATH:** the worker and the night find `claude` on the service PATH;
   `thinker.claude_exe` in `settings.toml` names it when it isn't there.
 - **Line endings:** `.gitattributes` stores LF.

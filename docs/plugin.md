@@ -59,7 +59,8 @@ run talks to its own service and never to the live one.
 
 ## Installing
 
-`bash scripts/install_plugin.sh`, safe to run again. It needs the `claude` command. It:
+`bash scripts/install_plugin.sh`, safe to run again; `scripts/install.sh` calls it after the units.
+It needs the `claude` command. It:
 
 1. backs up `~/.claude/settings.json` and `~/.claude.json` to `~/.claude/backups/memory-layer-<time>/`;
 2. removes a hand-made memory-layer client if there is one (hooks in `~/.claude/settings.json` whose
@@ -69,7 +70,8 @@ run talks to its own service and never to the live one.
 3. adds this clone as the marketplace `memory-layer`, replacing one of that name that points at another
    folder (a moved clone, a worktree), and installs the plugin for the user, so for every project;
 4. fills in both settings from the data root, where the machine has one with a `system/service.token`.
-   Anywhere else: `/plugin configure memory-layer@memory-layer` in Claude Code.
+   A data root whose service has never started has no token yet: it stops and says to start the service
+   first. With no data root: `/plugin configure memory-layer@memory-layer` in Claude Code.
 
 Sessions started afterwards use it.
 

@@ -9,11 +9,12 @@ folder, a second machine with only the plugin.
 [Open an issue](https://github.com/XimmersiveX/memory-layer/issues) and include:
 
 - What you did, what you expected, and what happened instead.
-- Your distribution, and the output of `python3.12 --version`, `claude --version` and `ollama list`.
+- Your distribution, and the output of `bash scripts/install.sh --check` (it changes nothing, and spends
+  one small model call). If the install itself failed, its whole output instead.
+- Your `python3 --version`, `claude --version` and `ollama --version`.
 - Which part it is, if you can tell: the install, the service, a hook (session start, each message), the
   worker or the night run.
-- The output of `systemctl --user status memory-service memory-worker.timer memory-night.timer`, and
-  anything odd in `journalctl --user -u memory-service` (or `-u memory-worker`, `-u memory-night`).
+- Anything odd in `journalctl --user -u memory-service` (or `-u memory-worker`, `-u memory-night`).
 
 Look every log over before you paste it: it can hold your project names, paths and lines from your
 sessions. Never attach anything from the data root (the stores, the transcripts, `service.token`).

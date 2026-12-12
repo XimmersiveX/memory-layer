@@ -7,8 +7,8 @@ undoable. How it works: `docs/design.md` first.
 
 ## Run and test
 
-- Python 3.12, pinned (`requirements.lock.txt`), in `~/.local/share/memory-layer/venv`. The system
-  `python3` fails the store tests on imports; use the venv.
+- Python 3.12 or newer, packages pinned (`requirements.lock.txt`), in `~/.local/share/memory-layer/venv`.
+  The system `python3` fails the store tests on imports; use the venv. Install: `scripts/install.sh`.
 - All tests: `scripts/run_tests.py` (`-v` for full output), after changing the server, store, parser,
   ingest, hooks, skills or the night run. Operating it (service, worker, night, Ollama): `docs/daily-use.md`.
 
@@ -49,8 +49,9 @@ undoable. How it works: `docs/design.md` first.
   `push_client.py`, `tool_call_hook.py`, `archive_transcript.py`.
 - The repo is the Claude Code plugin: `.claude-plugin/`, `hooks/`, `skills/` (`docs/plugin.md`,
   `scripts/install_plugin.sh`).
-- `scripts/`: tests, `run_tests.py`, `night/` (systemd units), tools. `templates/settings.toml`: the
-  commented settings file. `ollama/`: the local model's Modelfile. `docs/`: how each part works and why.
+- `scripts/`: `install.sh` the installer (`--check` the health check), tests, `run_tests.py`, `night/`
+  (systemd units), tools. `templates/settings.toml`: the commented settings file. `ollama/`: the local
+  model's Modelfile. `docs/`: how each part works and why.
 
 ## Before you call it done
 

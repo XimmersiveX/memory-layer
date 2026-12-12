@@ -77,6 +77,9 @@ if [ -f "$data/system/service.token" ]; then  # the address and token as the ser
 from memory_layer.config import SERVICE_TOKEN_FILE, SERVICE_URL
 print(json.dumps({"url": SERVICE_URL, "token": SERVICE_TOKEN_FILE.read_text().strip()}))' "$repo" \
     | claude plugin configure memory-layer@memory-layer --values-stdin | tail -1
+elif [ -d "$data" ]; then  # the memory is here, but its service has never started: it makes the token
+  echo "the service hasn't made its token yet ($data/system/service.token): start memory-service, then run this again" >&2
+  exit 1
 else
   echo "no data root here: in Claude Code run /plugin configure memory-layer@memory-layer (address and token)"
 fi
