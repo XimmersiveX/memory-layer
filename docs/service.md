@@ -27,7 +27,8 @@ session. The service and its routes are general. The hooks and the converter are
 - **The unit sets `MEMORY_LAYER_CLIENT=code`,** which files a wrap-up as a `code` session even when its
   session wasn't found (below).
 - **A code change applies on restart:** `systemctl --user restart memory-service`. A stop doesn't wait
-  for a client's open MCP stream: in-flight requests get 3 s.
+  for a client's open MCP stream: in-flight requests get 3 s. The unit's `TimeoutStopSec=10` covers that
+  (Omarchy's default for user services is 2 s, which ended every stop in SIGKILL).
 
 Two timers run beside it. `memory-worker`, every 10 minutes (`memory_layer/worker.py`): it takes a Markdown
 file left in a project's files folder into the store as a note, then runs ingest, a moment and its facts

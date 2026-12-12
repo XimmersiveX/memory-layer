@@ -12,6 +12,9 @@ Environment=MEMORY_LAYER_CLIENT=code
 ExecStart=%h/.local/share/memory-layer/venv/bin/python -m memory_layer.service
 Restart=on-failure
 RestartSec=5
+# Longer than the service's own grace for open MCP streams (config.SERVICE_STOP_SECONDS), so a stop ends
+# cleanly instead of in SIGKILL: Omarchy sets every user service's default stop timeout to 2 s.
+TimeoutStopSec=10
 
 [Install]
 WantedBy=default.target

@@ -173,8 +173,19 @@ try:
     check("plugin: the wake hook gets the wake note and keeps it", "Memory wake note" in woke and kept.exists()
           and "Memory wake note" in kept.read_text(), woke[:300])
 finally:
+    stop_at = time.monotonic()
     service.terminate()
     service.wait(timeout=10)
+    stop_took = time.monotonic() - stop_at
+
+# systemd kills the service once its stop timeout passes; the unit's must cover the service's own grace
+sys.path.insert(0, str(ROOT))
+from memory_layer.config import SERVICE_STOP_SECONDS  # noqa: E402
+unit = (ROOT / "scripts" / "night" / "memory-service.service").read_text()
+stop_sec = int(next((ln.split("=", 1)[1] for ln in unit.splitlines() if ln.startswith("TimeoutStopSec=")), "0"))
+check("the unit's stop timeout covers the service's grace and a real stop",
+      stop_sec >= SERVICE_STOP_SECONDS + 2 and stop_sec > stop_took + 2,
+      f"TimeoutStopSec={stop_sec}, grace {SERVICE_STOP_SECONDS}s, stop took {stop_took:.1f}s")
 
 down = hook({**msg, "session_id": "s-down"})
 check("the hook with the service stopped: the same answer, done locally", "pomegranate" in down and json.loads(down)
