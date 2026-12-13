@@ -281,7 +281,8 @@ On Linux Ollama usually runs as a system service: `systemctl status ollama`, log
   `scripts/night/install-units.sh`; a clone that moved needs `bash scripts/install.sh` again, which also
   points the plugin at the new folder.
 - **`claude` on the units' PATH:** the worker and the night find `claude` on the service PATH;
-  `thinker.claude_exe` in `settings.toml` names it when it isn't there.
+  `thinker.claude_exe` in `settings.toml` names it when it isn't there. `~/.local/bin/claude`, where
+  Claude Code's own installer puts it, is found without either.
 - **Line endings:** `.gitattributes` stores LF.
 - **The client's own memory:** with Claude Code's auto memory off (`autoMemoryEnabled: false`),
   memory-layer is the only memory. memory-layer never changes that setting itself.

@@ -8,5 +8,5 @@ After=network-online.target
 Type=oneshot
 # install-units.sh writes the clone's own path here; this default is used only when copied by hand.
 WorkingDirectory=%h/Work/memory-layer
-# claude -p is found on the service PATH (thinker.claude_exe overrides; a fixed path broke on an update).
+# claude -p: thinker.claude_exe, else the service PATH, else ~/.local/bin/claude (a fixed path broke on an update).
 ExecStart=%h/.local/share/memory-layer/venv/bin/python -m memory_layer.night

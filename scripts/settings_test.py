@@ -11,6 +11,7 @@
      value, a missing section added, quotes kept, unset; bad values, unknown keys and fixed keys refused with
      the file unchanged. A change through memory.change_setting is listed in `changes` and undone, once; one
      changed again since isn't. The `settings` tool lists and changes. The night line's Claude usage.
+  7. claude: the setting, else PATH, else ~/.local/bin/claude (Claude Code's own installer), else none.
 Each case runs in its own process (settings are read once per process), in a throwaway data folder.
 No Ollama, no Claude calls.
 Run: ~/.local/share/memory-layer/venv/bin/python scripts/settings_test.py
@@ -300,6 +301,29 @@ check("usage: Claude calls in the window, cache counted as read, local left out"
 check("night line: the usage; nothing said when there were no calls (a local-model user)",
       r["usage"][1].endswith("Claude since the night before: 2 calls, 3k tokens read, 2k written.")
       and "Claude" not in r["usage"][2], str(r["usage"][1:]))
+
+# 7. claude found where Claude Code's own installer puts it, when PATH lacks it (as under systemd).
+EXE_PROBE = "import sys; sys.path.insert(0, sys.argv[1]); from memory_layer import config; print(repr(config.CLAUDE_EXE))"
+home, empty = TEST_DATA / "home", TEST_DATA / "empty-path"
+empty.mkdir(parents=True, exist_ok=True)
+exe = home / ".local/bin/claude"
+for case, has_local, toml in (("exe-none", False, None), ("exe-local", True, None),
+                              ("exe-setting", True, '[thinker]\nclaude_exe = "/opt/claude"\n')):
+    shutil.rmtree(home, ignore_errors=True)
+    if has_local:
+        exe.parent.mkdir(parents=True)
+        exe.write_text("#!/bin/sh\n")
+        exe.chmod(0o755)
+    data = TEST_DATA / case
+    shutil.rmtree(data, ignore_errors=True)
+    data.mkdir(parents=True)
+    if toml:
+        (data / "settings.toml").write_text(toml)
+    e = {k: v for k, v in os.environ.items() if not k.startswith("MEMORY_LAYER_") and k != "CLAUDE_EXE"}
+    e.update(MEMORY_LAYER_DATA=str(data), HOME=str(home), PATH=str(empty))
+    out = subprocess.run([sys.executable, "-c", EXE_PROBE, str(ROOT)], env=e, capture_output=True, text=True)
+    want = {"exe-none": "None", "exe-local": repr(str(exe)), "exe-setting": "'/opt/claude'"}[case]
+    check(f"claude_exe: {case}", out.stdout.strip() == want, out.stdout + out.stderr[-300:])
 
 shutil.rmtree(TEST_DATA, ignore_errors=True)
 print(f"\n{sum(results)}/{len(results)} passed")

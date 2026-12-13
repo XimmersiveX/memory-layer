@@ -85,8 +85,11 @@ STILL_TRUE_MODEL = settings.get("thinker.still_true_model")
 # How summaries are written (summarize.py): "conversation" (first person, both sides) or "standard"
 # (the earlier style, focused on what the user said), kept as a switch.
 SUMMARY_STYLE = settings.get("thinker.summary_style")
-# Task Scheduler may not have the same PATH, so the full path can be set here.
-CLAUDE_EXE = settings.get("thinker.claude_exe") or shutil.which("claude")
+# The setting, else claude on PATH, else where Claude Code's own installer puts it (~/.local/bin, which
+# systemd's user PATH lacks; a link it keeps current across updates).
+_LOCAL_CLAUDE = Path.home() / ".local/bin/claude"
+CLAUDE_EXE = (settings.get("thinker.claude_exe") or shutil.which("claude")
+              or (str(_LOCAL_CLAUDE) if os.access(_LOCAL_CLAUDE, os.X_OK) else None))
 
 # ---------- strength and fading (docs/design.md §3; starting guesses, tune with real use) ----------
 # Starting half-life in days by tier.

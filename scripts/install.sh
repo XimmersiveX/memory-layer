@@ -127,7 +127,12 @@ if [ ! -x "$vpy" ]; then
       py="$(command -v "$p")"; break
     fi
   done
-  [ -n "$py" ] || need "Python 3.12 or newer with venv and ensurepip" "install python 3.12 (on Debian/Ubuntu also python3-venv)"
+  if [ -z "$py" ]; then
+    fix="install python 3.12 or newer (on Debian/Ubuntu also python3-venv)"
+    python3 -c 'import sys; sys.exit(sys.version_info < (3, 12))' 2>/dev/null &&
+      fix="add venv to $(python3 --version) (Debian/Ubuntu: sudo apt install python3-venv)"
+    need "Python 3.12 or newer with venv and ensurepip" "$fix"
+  fi
 fi
 command -v curl >/dev/null || need "curl" "install curl"
 if ! command -v claude >/dev/null; then
