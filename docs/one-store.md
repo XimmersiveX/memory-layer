@@ -90,8 +90,10 @@ Notes and memories both have these columns, so a later step needs no migration:
   time; otherwise the newer one is history moving on.
 - `aliases`: other names a lookup matches before embeddings.
 
-Notes fill them. Memories have the columns and don't fill them yet: a fact carries `who` and `status`
-instead.
+Notes fill them. Memories have the columns and fill only one: a stretch's facts get `as_of`, the day the
+stretch started, and recall shows that as the fact's date (otherwise a fact shows the day it was written).
+A fact read a day or years after it was said (a catch-up, a re-ingest, a benchmark) is then not dated as
+new. Otherwise a fact carries `who` and `status` instead.
 
 ## The company scope (designed, not built)
 

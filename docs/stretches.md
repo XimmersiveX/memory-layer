@@ -27,7 +27,8 @@ own dated moment, and its facts, from ingest (`memory_layer/ingest.py`), which t
 7. **The night's ingest is only a catch-up** for what the worker didn't get to. It never decides that a
    session is over.
 8. **A stretch's facts are written by the same call as its moment** and saved at once as one change per
-   stretch, undoable ([changes.md](changes.md)).
+   stretch, undoable ([changes.md](changes.md)). Each is dated by the stretch's start (`as_of`), not by
+   when ingest read it.
 
 ## How it is built
 

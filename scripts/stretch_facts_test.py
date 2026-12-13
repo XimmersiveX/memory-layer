@@ -107,6 +107,12 @@ check("saved at once", after == before + 1 and r["saved"] and r["saved"].startsw
 check("recorded as keep_pass, applied", row["kind"] == "keep_pass" and row["source"] == "keep_pass"
       and row["status"] == "approved" and payload["moment"] == mid, str(dict(row)))
 check("reason carries the quote", "hold the porch light at 40% brightness" in row["reason"], row["reason"])
+dimmed = con.execute("SELECT * FROM memories WHERE kind='fact' AND text LIKE 'Jack decided to dim%'").fetchone()
+check("dated by the stretch, not by when it was read (recall shows the day it was said)",
+      dimmed["as_of"] == "2026-11-26" and dimmed["created"][:10] != "2026-11-26"
+      and "2026-11-26, id" in memory.format_line(dimmed), memory.format_line(dimmed))
+check("a fact with no as_of keeps its written date", "2026-11-20, id" in memory.format_line(
+    con.execute("SELECT * FROM memories WHERE text LIKE 'Jack keeps the server%'").fetchone()))
 change = con.execute("SELECT * FROM changes WHERE review_id=?", (row["id"],)).fetchone()
 check("logged with the writer and its undo", change["action"] == "approved" and change["model"] == "claude-opus-5-5"
       and bool(json.loads(change["undo"])))

@@ -481,9 +481,10 @@ def starting_half_life(*, tier="", status=None, correction=False) -> tuple[str, 
 
 def add_fact(con, text: str, *, who=None, status=None, tier="normal", meaningful=False,
              source_id=None, session_id=None, origin="remember", created=None,
-             fact_id=None, vec=None, correction=False, model=None, model_from=None) -> str:
+             fact_id=None, vec=None, correction=False, model=None, model_from=None, as_of=None) -> str:
     """Store one fact exactly as written. Returns its id. tier='' lets the kind of fact set the
-    starting half-life (starting_half_life). model / model_from: who wrote it (_writer)."""
+    starting half-life (starting_half_life). model / model_from: who wrote it (_writer). as_of: the day it
+    was said, when that isn't the day it is written (a stretch read later); recall shows it as the fact's date."""
     text = text.strip()
     tier, half_life = starting_half_life(tier=tier, status=status, correction=correction)
     ts = created or now()
@@ -493,11 +494,11 @@ def add_fact(con, text: str, *, who=None, status=None, tier="normal", meaningful
     con.execute(
         """INSERT INTO memories (id, kind, text, who, status, tier, meaningful, strength, last_used,
                                  half_life, source_id, session_id, origin, embedding, created, updated,
-                                 model, model_from)
-           VALUES (?, 'fact', ?, ?, ?, ?, ?, 1.0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+                                 model, model_from, as_of)
+           VALUES (?, 'fact', ?, ?, ?, ?, ?, 1.0, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)""",
         (fid, text, _clean(who, WHO), _clean(status, STATUS), tier, int(meaningful), ts,
          max(half_life, MEANINGFUL_HALF_LIFE) if meaningful else half_life, source_id, session_id, origin, _blob(vec), ts, now(),
-         model, model_from),
+         model, model_from, as_of),
     )
     con.commit()
     return fid
@@ -517,7 +518,7 @@ def from_stretch_of(fact, origin: str, session_id) -> bool:
 
 def add_or_reinforce(con, text: str, *, who=None, status=None, tier="", source_id=None,
                      session_id=None, origin="remember", meaningful=False, at=None, model=None, model_from=None,
-                     vec=None):
+                     vec=None, as_of=None):
     """Store a fact, unless a live fact says nearly the same thing.
 
     If a fact that isn't superseded, warm or cold, has cosine similarity >= DUPLICATE_SIMILARITY and
@@ -548,7 +549,8 @@ def add_or_reinforce(con, text: str, *, who=None, status=None, tier="", source_i
                 mark_meaningful(con, r["id"], at=at)
             return r["id"], r, sim
     fid = add_fact(con, text, who=who, status=status, tier=tier, meaningful=meaningful, source_id=source_id,
-                   session_id=session_id, origin=origin, created=at, vec=vec, model=model, model_from=model_from)
+                   session_id=session_id, origin=origin, created=at, vec=vec, model=model, model_from=model_from,
+                   as_of=as_of)
     return fid, None, None
 
 
@@ -1486,13 +1488,15 @@ def _apply(con, r, at) -> tuple[str, list[dict]]:
         # The session the facts were said in, and the moment that covers it now (a merge may have retired it).
         said, m = (get(con, a["moment"]), _live(con, a["moment"])) if a.get("moment") else (None, None)
         vecs = [embed(f["text"].strip()) for f in a["facts"]]  # all first: if Ollama fails, nothing is half-saved
+        said_on = _date(said) if said else None  # the stretch's own day, not the day it was read
         out, undo, seen = [], [], set()
         for f, vec in zip(a["facts"], vecs):
             fid, existing, sim = add_or_reinforce(
                 con, f["text"], who=f["who"], status=f["status"], tier=f["tier"], meaningful=f["meaningful"],
                 source_id=m["id"] if m else None, session_id=said["session_id"] if said else None,
                 origin="keep_pass" if r["source"] == "keep_pass" else "review",
-                at=at, model=a.get("model"), model_from="stated" if a.get("model") else None, vec=vec)
+                at=at, model=a.get("model"), model_from="stated" if a.get("model") else None, vec=vec,
+                as_of=said_on)
             if fid not in seen:  # only the first touch: a later one in this pass would restore what it made
                 seen.add(fid)
                 undo.append(_restore_step(existing) if existing else {"fade": fid})
@@ -2016,8 +2020,9 @@ def write_wake(con, at=None, path=None) -> str:
 # ---------- formatting ----------
 
 def _date(r) -> str:
+    """The day a memory speaks for: a moment's session start, a fact's as_of (the day said), else when written."""
     started = json.loads(r["details"] or "{}").get("started", "") if r["kind"] == "moment" else ""
-    return (started or r["created"] or "")[:10]
+    return (started or (r["as_of"] if "as_of" in r.keys() else None) or r["created"] or "")[:10]
 
 
 def gist(text: str, max_chars: int = 160) -> str:
