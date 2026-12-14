@@ -2,7 +2,7 @@
   "hooks": {
     "SessionStart": [{"hooks": [{"type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/run\" wake_client", "timeout": 10}]}],
     "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/run\" push_client", "timeout": 10}]}],
-    "PreToolUse": [{"matcher": "mcp__.*memory-layer__(wrap_up|remember|recall)",
+    "PreToolUse": [{"matcher": "mcp__(plugin_memory-layer_memory|.*memory-layer)__(wrap_up|remember|recall)",
                     "hooks": [{"type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/run\" tool_call_hook", "timeout": 10}]}],
     "Stop": [{"hooks": [{"type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/run\" archive_transcript"}]}],
     "SessionEnd": [{"hooks": [{"type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/run\" archive_transcript"}]}]

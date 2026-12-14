@@ -159,7 +159,7 @@ try:
     # 6. Only the plugin on this machine.
     check("/note refuses a call without the token", http("/note", b"{}")[0] == 401)
     call = {"session_id": "s-plug", "transcript_path": "", "cwd": "/home/x/garden", "tool_use_id": "toolu_plug",
-            "tool_name": "mcp__plugin_memory-layer_memory-layer__remember", "tool_input": {"text": "Figs  ripen."},
+            "tool_name": "mcp__plugin_memory-layer_memory__remember", "tool_input": {"text": "Figs  ripen."},
             "hook_event_name": "PreToolUse"}
     out = plugin_hook("tool_call_hook", call, token)
     sent = TEST_DATA / "system" / "handoff" / "remember-toolu_plug.json"

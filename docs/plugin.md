@@ -28,9 +28,11 @@ here is specific to Claude Code: [clients.md](clients.md).
 - **`skills/`:** `memory-find`, `memory-keep`, `memory-wrap-up`, `memory-review` and `notes-lint`, shown in
   Claude Code as `memory-layer:<name>`. The MCP server's instructions tell a session which to load when.
 
-Tool names become `mcp__plugin_memory-layer_memory-layer__<tool>`. The hook matcher, `convert.py` and
-`tool_call_hook.py` match any tool name that contains `memory-layer` and ends in `__<tool>`, so a plain
-`mcp__memory-layer__<tool>` entry is recognized too.
+The plugin's MCP server is named `memory`, so tool names become `mcp__plugin_memory-layer_memory__<tool>`
+and the client shows `plugin:memory-layer:memory` (the plugin's name once, not twice). `convert.py`,
+`transcript.py` and `tool_call_hook.py` match any tool name that contains `memory-layer` and ends in
+`__<tool>`, so a plain `mcp__memory-layer__<tool>` entry and older sessions' `..._memory-layer__<tool>` are
+recognized too; the hook matcher in `hooks/hooks.json` names both forms.
 
 ## Rules the hooks keep
 
