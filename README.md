@@ -1,36 +1,104 @@
 # memory-layer
 
-One person's long-term memory of working with their AI coding assistant, kept on their own machine.
+**Long-term memory for Claude Code, kept on your own machine.**
 
-An assistant starts every session knowing nothing of the last one. memory-layer keeps what the sessions
-leave behind: what happened, what was decided, what is still open, and the notes that span projects. It
-gives the next session the part that matters. It holds what a project's own repo and docs don't: the
-person, their preferences, decisions that cross projects, and the conversations themselves.
+[![tests](https://github.com/XimmersiveX/memory-layer/actions/workflows/tests.yml/badge.svg)](https://github.com/XimmersiveX/memory-layer/actions/workflows/tests.yml)
+[![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue.svg)](LICENSE)
+[![Claude Code plugin](https://img.shields.io/badge/Claude%20Code-plugin-d97757.svg)](docs/plugin.md)
 
-Today it works with Claude Code only ([Clients](#clients)).
+Every Claude Code session starts out knowing nothing of the last one. memory-layer remembers your sessions,
+what was decided and what is still open, and your preferences across projects. It brings back the parts
+that matter, as you work. It runs locally (SQLite, embeddings through Ollama) and does its writing on the
+Claude plan you already have: no API key, no hosted service.
 
-## What it does for you
+## What it looks like
 
-- **A session starts with a wake note.** The rules you set for every session, then what memory holds
-  about the folder the session opens in: the last session there, what it handed on, open threads, and
-  anything dated that is due.
-- **Each message brings its memories.** Every message you send is searched against memory, and up to
-  three memories that match it well are put into the assistant's context with the message. No tool call.
-- **The assistant can look and save.** Tools to search (`recall`, which also brings a few dated passages
-  of past sessions' own words), read past sessions (`moments`), find the exact words in a transcript
-  (`passages`), save a fact (`remember`), list open threads (`threads`),
-  close a session (`wrap_up`), and read and edit notes (`notes_read`, `notes_edit`, `notes_history`).
-- **Nothing to keep track of.** Every session is captured as it goes. A stretch of work that goes quiet
-  gets a short first-person summary (a moment) and the few facts worth keeping, written by the model
-  that had the session. Saying "wrap up" gives a richer close, and is optional.
-- **Memories fade and come back.** A memory nobody uses grows weaker and drops out of search; using it
-  brings it back. Nothing is deleted. A corrected fact stays, linked to what replaced it.
-- **Every change can be undone.** What memory changes on its own (facts saved from a stretch, duplicates
-  merged, repeated lessons linked, stale facts sorted) is applied at once, logged, and can be taken back
-  with `review`.
-- **It stays local.** The stores, the transcripts and the search vectors are on your machine. What
-  leaves it goes to the model you already work with: memories recalled into a conversation, and the
-  session text the worker and the night run hand to the model to summarize.
+A session that opens in a project folder starts with a **wake note**: the last session there, what it left
+for this one, and anything still open.
+
+```markdown
+# Memory wake note (2026-12-14 09:00)
+
+**Last time here: "Search by ingredient, first cut"**
+(2026-12-12 19:10, code, recipe-box)
+
+Sam wanted recipes searchable by what's in the fridge. We added an ingredients
+table and a LIKE search; it worked on the 40 test recipes but missed plurals
+('tomatoes' vs 'tomato'). Sam chose SQLite FTS5 over pulling in a search server.
+
+**What I left for this session:** Switch the ingredient search to FTS5 with the
+porter tokenizer; the LIKE version is on branch search-v1.
+
+**Open threads for this project:**
+- Check FTS5 search speed on the full 2,000-recipe import by 2026-12-16.
+  (id d0bc0578)
+```
+
+In that same session, a message that touches an old decision brings it along on its own, with no tool
+call. Sam asked:
+
+> Should recipe-box use Postgres or a search server like Meilisearch for the ingredient search?
+
+and this went into Claude's context with it:
+
+```markdown
+- [moment] Search by ingredient, first cut (2026-12-12): Sam wanted recipes
+  searchable by what's in the fridge.  (more: `moments`, score 0.73, id 9a9f1b31)
+- Lesson: recipe-box's test recipes use plural ingredient names, so a search
+  test must include plurals.
+  (claude, lesson, 2026-12-12, id 8fee8204, score 0.67)
+- Sam wants recipe-box to stay a single SQLite file: no search server, no Docker.
+  (user, decided, 2026-12-12, id ab907c8c, score 0.66)
+```
+
+Both are memory-layer's own output from a small made-up memory, with lines wrapped and the framing lines
+around each left out. Nobody had to save anything: a session is captured as it goes and summarized once it goes quiet.
+
+## Why memory-layer
+
+- **Nothing to keep track of.** Every session is captured. A stretch of work that goes quiet becomes a
+  short summary (a *moment*) and the few facts worth keeping, written by the model that had the session.
+  Saying "wrap up" gives a richer close, and is optional.
+- **It forgets on purpose.** A memory nobody uses grows weaker and drops out of search; using it brings it
+  back. Old noise fades instead of piling up, and nothing is deleted: a corrected fact stays, linked to
+  what replaced it.
+- **Every change can be undone.** What memory changes on its own (facts saved, duplicates merged, stale
+  facts sorted) is applied at once, logged, and can be taken back.
+- **Local, on your own sign-in.** The stores, the transcripts and the search vectors stay on your machine.
+  What leaves it goes to the model you already use with Claude Code, through your own sign-in.
+- **Built for one person across all their projects:** you, your preferences, decisions that cross
+  projects, and the conversations themselves. What a project's repo already says stays in the repo.
+
+## Quick start
+
+You need Linux with systemd, Python 3.12+, [Ollama](https://ollama.com) running, and Claude Code signed in.
+
+```bash
+git clone https://github.com/XimmersiveX/memory-layer.git
+cd memory-layer
+bash scripts/install.sh
+```
+
+The installer checks everything first and changes nothing until it all passes; it lists anything missing
+with its fix. Then it builds its own venv, pulls the embedding model, creates your memory in
+`~/.local/share/memory-layer/data`, starts the service, the worker and the nightly run as systemd user
+units, and installs the Claude Code plugin. Open a new Claude Code session and it is there.
+
+The worker and the night run use your Claude plan: on the machine this runs on, an ordinary working day is
+about 15 model calls and 120,000 tokens read. Details, re-running and removing: [docs/install.md](docs/install.md).
+
+## What Claude gets
+
+- **A wake note** at the start of every session: the rules you set for every session, then what memory
+  holds about the folder.
+- **Memories with each message:** every message is searched against memory, and up to three that match it
+  well come along with it.
+- **Tools** to search (`recall`), read past sessions (`moments`), find the exact words of an old session
+  (`passages`), save a fact (`remember`), list open threads (`threads`), close a session (`wrap_up`), keep
+  notes (`notes_read`, `notes_edit`, `notes_history`), and look over or undo what memory changed (`review`).
+- **Skills** that tell it when to use which.
+- **A dashboard** in your browser at `/ui`, to look through memories, threads, notes and changes
+  ([docs/dashboard.md](docs/dashboard.md)).
 
 Day to day: [docs/daily-use.md](docs/daily-use.md).
 
@@ -55,90 +123,16 @@ Day to day: [docs/daily-use.md](docs/daily-use.md).
 
 The design and its reasons: [docs/design.md](docs/design.md). Every doc: [docs/README.md](docs/README.md).
 
-## Requirements
-
-- Linux with systemd user units. Windows is untested.
-- Python 3.12 or newer with `venv` (tested on 3.12, 3.13 and 3.14); the packages are pinned in
-  `requirements.lock.txt`.
-- [Ollama](https://ollama.com) with the embedding model `qwen3-embedding:0.6b`
-  ([docs/daily-use.md](docs/daily-use.md#ollama)).
-- Claude Code, signed in, with `claude` on the PATH. It is the client, and the worker and the night run
-  write through `claude -p`, so they use your Claude plan: on the one machine this runs on, an ordinary
-  working day is about 15 model calls and 120,000 tokens read. Each morning's wake note gives the count
-  ([docs/daily-use.md](docs/daily-use.md#what-it-costs)).
-
-## Install
-
-```bash
-git clone https://github.com/XimmersiveX/memory-layer.git       # into any folder
-cd memory-layer
-bash scripts/install.sh                  # --name NAME to skip the name question
-```
-
-It checks first and changes nothing until every requirement is met: Linux, a systemd user session,
-Python 3.12 or newer with `venv`, `claude` on the PATH and signed in, Ollama answering. It lists
-everything missing at once, each with its fix. It installs neither Ollama nor Claude Code. Then it:
-
-1. builds the venv in `~/.local/share/memory-layer/venv` from the system Python and the lockfile;
-2. pulls the embedding model `qwen3-embedding:0.6b` if Ollama doesn't have it;
-3. creates the data root `~/.local/share/memory-layer/data` if there is none, copies the settings
-   template into it, asks how the prompts should name you, and adds a short starter rules note (yours to
-   change); an existing data root is never touched;
-4. installs the service, the worker and the night timer as systemd user units, with the clone's path in
-   them;
-5. installs the Claude Code plugin (`scripts/install_plugin.sh`): the MCP tools, the hooks, the skills;
-6. ends with a health check.
-
-It is safe to run again. A second run reinstalls the packages if the lockfile changed, rewrites the units
-and restarts the service, reinstalls the plugin, leaves the data root as it is, and ends with the same
-check. `bash scripts/install.sh --check` runs only the check and changes nothing
-([docs/daily-use.md](docs/daily-use.md#checking-an-install)).
-
-- The data root is `~/.local/share/memory-layer/data`, never in the repo. It is the live memory: keep it
-  on an encrypted disk and never edit it by hand. With no data root the store refuses to open and the
-  hooks do nothing, so a wrong path can't begin a second, empty memory unnoticed.
-- Settings are in the data root's `settings.toml`: your name as the prompts use it, the models, the push
-  cut-offs, fading ([docs/settings.md](docs/settings.md)).
-- New sessions pick the plugin up. Another machine needs only the plugin, pointed at the service
-  ([docs/plugin.md](docs/plugin.md)).
-- Running it, the night, Ollama, what to do after a code change: [docs/daily-use.md](docs/daily-use.md).
-- Updating it and taking it off a machine:
-  [docs/daily-use.md](docs/daily-use.md#updating-and-removing).
-
-## Tests
-
-```bash
-~/.local/share/memory-layer/venv/bin/python scripts/run_tests.py      # -v for each test's full output
-```
-
-Each test uses its own throwaway data folder; the live memory is never touched. Most need Ollama running.
-
-## Clients
-
-A client is what a person talks to the assistant in. memory-layer needs four things from it: the session's
-turns, a way to put text into a starting session, a way to put text beside each message, and MCP tools.
-
-- **Claude Code works today**, through the plugin in this repo, and is the only client that does.
-- **The service side is general by design.** The store, the HTTP routes, the MCP tools, the worker and the
-  night run know a session only as memory-layer's own record format. What is specific to Claude Code is
-  the plugin, the hooks' input and output, the transcript converter, and the `claude -p` call that does
-  the writing.
-- **Other clients could be added later:** Google's Antigravity, OpenAI's tools, a local model's front end.
-  None of them works yet, and nothing for them is built.
-
-What is general, what is Claude-specific, and what a new client would have to provide:
-[docs/clients.md](docs/clients.md).
-
 ## Status
 
-A working system, used every day by one person. It has been installed on two machines, both the same
-Linux distribution; its tests also run on Ubuntu. It is not packaged for others:
+A working system, used every day by one person, at version 0.1.0. Know before you install:
 
-- tuned on one person's sessions: the cut-offs are settings, with those numbers as defaults;
-- Linux only in practice;
-- the data root and the venv are always under `~/.local/share/memory-layer`.
-
-Expect to read the docs.
+- **Claude Code only.** The service side is general by design; the client side is a Claude Code plugin.
+  What another client would need: [docs/clients.md](docs/clients.md).
+- **Linux only in practice.** Installed on two machines of one distribution; the tests also run on Ubuntu
+  in CI. Windows is untested.
+- **Tuned on one person's sessions.** The cut-offs are settings, with those numbers as defaults
+  ([docs/settings.md](docs/settings.md)).
 
 ## Contributing
 

@@ -21,6 +21,7 @@ and where in the code to look. The code is the truth; a doc that disagrees with 
 
 | Doc | What it covers |
 |---|---|
+| [install.md](install.md) | Installing: the requirements, what the installer checks and does, where things end up, the tests. |
 | [design.md](design.md) | The goal, the design rules and why, strength and fading, the picture of all the parts. |
 | [daily-use.md](daily-use.md) | Using and operating it: what runs on its own, what to ask, the night run, Ollama, after a code change. |
 | [clients.md](clients.md) | The client boundary: what is general, what is specific to Claude Code, what another client would have to provide. |
