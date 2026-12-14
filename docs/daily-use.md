@@ -22,6 +22,7 @@ Inside it:
   - `library/`: `store.db` for outside sources.
 - `system/`: the logs, `service.token`, `night.json`, `night_runs.jsonl`, the locks and `handoff/`.
 - `lab/`: experiments and evidence, never read by the memory itself.
+- `cache/`: built from the rest and built again at will (the transcript index).
 
 The logs in `system/`:
 
@@ -34,6 +35,9 @@ The logs in `system/`:
 - `thinker_calls.jsonl`
 - `still_true.jsonl`
 - `stretch_facts.jsonl`
+- `passage_hits.jsonl`
+- `transcript_index.jsonl`
+- `push_labels.jsonl`
 
 More: [spaces-split.md](spaces-split.md). Code: `memory_layer/data_root.py`.
 
@@ -494,8 +498,8 @@ This runs only the health check and changes nothing. It spends one small model c
 It checks:
 
 - the venv;
-- the data root;
-- that the service answers and has made its token;
+- the data root and its three stores;
+- that the service answers and takes its token;
 - one embedding, as the service makes them;
 - that the service is active and both timers are enabled;
 - that a unit finds `claude` (`thinker.claude_exe`, else systemd's PATH);

@@ -59,7 +59,7 @@
 # stretch_gap = 30
 
 [wake]
-# The project whose sessions also see the night run and the review queue in their wake note.
+# The project whose sessions also see the night run in their wake note.
 # home_project = "memory-layer"
 # The note every session gets as its rules.
 # rules_note = "how-we-work.md"
