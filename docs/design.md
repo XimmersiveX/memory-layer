@@ -2,7 +2,7 @@
 
 The design as it stands, with the reasons.
 
-- Each part has its own doc: section 4.
+- Each part has its own doc: section 5.
 - The index of every doc: [README.md](README.md).
 
 ## 1. Goal
@@ -261,7 +261,7 @@ More: [changes.md](changes.md), [settings.md](settings.md).
 Memories fade and go cold; none is deleted (section 3).
 
 Why: what is kept is the record the summaries and the night run are checked against. Real deletion would
-be a later, deliberate step.
+be a later, deliberate step (section 4, "Memory under a budget").
 
 ### One mind, kept whole
 
@@ -413,6 +413,10 @@ More: [one-store.md](one-store.md).
 Settings: the `fading` settings ([settings.md](settings.md)). Code: the numbers are in
 `memory_layer/config.py`; the code is `memory.strength`, `memory.use` and `memory.starting_half_life`.
 
+## 4. Where it is going
+
+The idea the worker and the night run come from, and two principles for later, mostly not built.
+
 ### The curator ("dream state")
 
 Memory should work like a mind, not a log:
@@ -461,7 +465,7 @@ For a device with little storage, forgetting is part of how memory works. Princi
   "Meaningful" is the start of it.
 - **The curator runs during idle time.**
 
-## 4. How the pieces fit
+## 5. How the pieces fit
 
 ```
  a session in the client (Claude Code with the plugin)
@@ -499,7 +503,7 @@ Each part:
 | Notes | [one-store.md](one-store.md) | `notes.py`, `note_files.py`, `notes_import.py` |
 | The dashboard | [dashboard.md](dashboard.md) | `dashboard.py`, `dashboard_http.py`, `dashboard_ui/` |
 
-## 5. Risks
+## 6. Risks
 
 ### Ollama updates itself
 
@@ -527,7 +531,7 @@ More: [daily-use.md](daily-use.md), "Ollama".
 
 More: [clients.md](clients.md).
 
-## 6. Related work
+## 7. Related work
 
 Each big idea here has been tried somewhere. Most projects below are described only in their own READMEs,
 so their claims weren't verified.

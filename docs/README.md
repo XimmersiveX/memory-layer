@@ -15,7 +15,7 @@ The code is the truth. A doc that disagrees with it is a bug.
 
 | # | Read | For |
 |---|---|---|
-| 1 | [design.md](design.md) | The goal, the design rules with their reasons, strength and fading, and how the pieces fit. Start here. |
+| 1 | [design.md](design.md) | The goal, the design rules with their reasons, strength and fading, where it is going, and how the pieces fit. Start here. |
 | 2 | [daily-use.md](daily-use.md) | What happens on its own, what to ask, the night run, running and repairing it. |
 | 3 | [service.md](service.md), then [stretches.md](stretches.md) | How a session reaches memory, and how it becomes moments and facts. |
 | 4 | [search-and-push.md](search-and-push.md) and [wake-and-rules.md](wake-and-rules.md) | How memory gets back into a session. |
