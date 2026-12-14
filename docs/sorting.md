@@ -1,16 +1,17 @@
 # Sorting memory by how fast it goes stale
 
 A wrong claim usually starts from current state stored as prose: a fact, a hand-over line or a summary
-that was true when written and has gone stale since. So memory keeps what stays true, and something goes
-back over old facts once things change.
+that was true when written and has gone stale since.
+
+So memory keeps what stays true, and something goes back over old facts once things change.
 
 ## The shape
 
 1. **Things that stay true are facts:** who the user is, their preferences, decisions with their reasons,
    lessons.
-2. **Current state is never stored as prose.** A fact says what happened and when ("on <date> the notes
-   moved into the store"), or points to where the live state is (a command, a file, a tool). Never "X is
-   Y now".
+2. **Current state is never stored as prose.** A fact does one of two things, and never says "X is Y now":
+   - it says what happened and when ("on <date> the notes moved into the store");
+   - it points to where the live state is (a command, a file, a tool).
 3. **History is moments:** dated, never edited, read as the past.
 4. **A project's hand-over is a short structured list** (below, "The hand-over").
 
@@ -29,7 +30,7 @@ back over old facts once things change.
 
 - **No tool sorts a fact from a session.** `sort_fact` is called only by the nightly pass. A session
   corrects a fact with `remember` and `replaces=<id>`, which is logged as `replaced`.
-- **Reversed decisions aren't caught.** The pass reads snapshot wording and state statuses; a `decided`
+- **Reversed decisions aren't caught.** The pass reads snapshot wording and state statuses. A `decided`
   or `stated` fact that a later decision reversed is read only if it is worded as a snapshot.
 - **Notes are not evidence.** The pass reads a fact against newer memories only, not against note
   sections. What only the machine or the code can tell is logged as `check` and left alone.
@@ -39,78 +40,158 @@ back over old facts once things change.
 
 ## Sorting a fact
 
-`memory.sort_fact(con, ref, text= | by=, status=, why=, model=)` does one of two things to a live fact:
+`memory.sort_fact(con, ref, text= | by=, status=, why=, model=)` does one of two things to a live fact.
 
-- **Rewrite** (`text=`): the fact becomes the dated history that stays true. The old fact goes cold,
-  linked as a correction. The new fact (origin `sorting`) keeps the old one's `who` and status, unless
-  `status` is given, say when an open question is now settled. If a live fact already says the new text,
-  that fact is strengthened and takes its place instead of a copy.
-- **Retire** (`by=`): the fact goes cold behind a live fact that already says what came of it.
+### Rewrite (`text=`)
 
-Each sort is a `sorted` row in `changes` with its undo ([changes.md](changes.md)): `review` lists it and
-`review(undo=[id])` takes it back. An undone rewrite brings the old fact back and puts the new one cold
-behind it. Nothing is deleted. A fact already replaced can't be sorted.
+- The fact becomes the dated history that stays true.
+- The old fact goes cold, linked as a correction.
+- The new fact (origin `sorting`) keeps the old one's `who` and status.
+- The exception is when `status` is given, say when an open question is now settled.
+- If a live fact already says the new text, that fact is strengthened and takes its place instead of a
+  copy.
+
+### Retire (`by=`)
+
+The fact goes cold behind a live fact that already says what came of it.
+
+### Logged and undoable
+
+- Each sort is a `sorted` row in `changes`, with its undo.
+- `review` lists it and `review(undo=[id])` takes it back.
+- An undone rewrite brings the old fact back and puts the new one cold behind it.
+- Nothing is deleted.
+- A fact already replaced can't be sorted.
+
+More: [changes.md](changes.md).
 
 ## Keeping it sorted
 
-**The still-true pass** (`memory_layer/still_true.py`), the night's last step before the morning line.
+### The still-true pass
 
-- **What it reads:** live facts at least 7 days old, not lessons, that are worded as a snapshot
-  (`memory.SNAPSHOT_WORDING`: starts with "Since" or "As of", or says "is now", "are now", "currently",
-  "as of <date>") or have a state status (`done`, `open`, `planned`, `to_check`).
-- **Only when memory can settle it:** a fact is read only if a newer memory, fact or moment, scores 0.65
-  or more among its 4 nearest newer ones (`STILL_TRUE_MIN_SCORE`, `STILL_TRUE_NEAR`). With nothing newer
-  nearby no call is made.
-- **How:** one `claude -p` call per 10 facts, at most 3 calls a night, oldest facts first; the rest wait a
-  night. Each fact goes with its newer memories in full. The model is `thinker.still_true_model`.
-- **The answers:** `keep` (still holds, or already reads as dated history), `rewrite` (with the text),
-  `retire` (with the id of the newer live fact), or `check` (only the machine or the code can tell). When
-  in doubt, keep.
-- **What happens:** a rewrite or retire goes through `sort_fact`. One that can't apply is counted as
-  refused.
-- **The user's own facts:** the prompt carries `memory.USER_DECISIONS_RULE`: a fact holding the user's own
-  words or decision changes only when newer memory shows the user changed it, never on something the
-  assistant merely said.
-- **The log:** every verdict is a line in `system/still_true.jsonl`. A fact is read again only when a
-  newer memory has come since its last read. The morning line gives the counts; the night's record keeps
-  the `check` facts' ids, so a check whose fact has been replaced since no longer counts
-  (`memory.open_checks`).
-- **If the model can't answer,** the pass stops at that call and the rest are read the next night.
-- **By hand:** `python -m memory_layer.still_true --list` lists tonight's candidates without a model call;
-  `--dry-run` reads and decides without changing or logging anything.
+The still-true pass is the night's last step before the morning line.
 
-**`remember` with `replaces` is logged** as a `replaced` change (`memory.log_replacement`, the same undo
-as a sort), from `remember` and from a wrap-up's facts. So a correction made in a session can be undone
-from `review` too.
+**What it reads.** Live facts at least 7 days old, not lessons, that either:
 
-**Snapshot wording is noted when a fact is written.** `remember` and `wrap_up` add a short note under a
-new fact that reads as how things stand, suggesting dated history or a pointer to the live state, and
-`remember` again with `replaces`. It is mechanical and comes at the moment of writing, because a rule line
-alone doesn't change what gets written. Lessons are exempt: they are rules, not states.
+- are worded as a snapshot (`memory.SNAPSHOT_WORDING`): the fact starts with "Since" or "As of", or says
+  "is now", "are now", "currently" or "as of <date>";
+- have a state status: `done`, `open`, `planned` or `to_check`.
+
+**Only when memory can settle it.**
+
+- A fact is read only if a newer memory, fact or moment, scores 0.65 or more among its 4 nearest newer
+  ones (`STILL_TRUE_MIN_SCORE`, `STILL_TRUE_NEAR`).
+- With nothing newer nearby no call is made.
+
+**How.**
+
+- One `claude -p` call per 10 facts.
+- At most 3 calls a night, oldest facts first. The rest wait a night.
+- Each fact goes with its newer memories in full.
+- The model is `thinker.still_true_model`.
+
+**The answers.**
+
+| Answer | Meaning |
+|---|---|
+| `keep` | Still holds, or already reads as dated history. |
+| `rewrite` | Comes with the text. |
+| `retire` | Comes with the id of the newer live fact. |
+| `check` | Only the machine or the code can tell. |
+
+When in doubt, keep.
+
+**What happens.**
+
+- A rewrite or retire goes through `sort_fact`.
+- One that can't apply is counted as refused.
+
+**The user's own facts.** The prompt carries `memory.USER_DECISIONS_RULE`: a fact holding the user's own
+words or decision changes only when newer memory shows the user changed it, never on something the
+assistant merely said.
+
+**The log.**
+
+- Every verdict is a line in `system/still_true.jsonl`.
+- A fact is read again only when a newer memory has come since its last read.
+- The morning line gives the counts.
+- The night's record keeps the `check` facts' ids. So a check whose fact has been replaced since no longer
+  counts (`memory.open_checks`).
+
+**If the model can't answer,** the pass stops at that call and the rest are read the next night.
+
+**By hand.**
+
+```bash
+python -m memory_layer.still_true --list
+python -m memory_layer.still_true --dry-run
+```
+
+| Option | What it does |
+|---|---|
+| `--list` | Lists tonight's candidates without a model call. |
+| `--dry-run` | Reads and decides without changing or logging anything. |
+
+Code: `memory_layer/still_true.py`.
+
+### `remember` with `replaces` is logged
+
+- It is logged as a `replaced` change (`memory.log_replacement`, the same undo as a sort).
+- That holds from `remember` and from a wrap-up's facts.
+- So a correction made in a session can be undone from `review` too.
+
+### Snapshot wording is noted when a fact is written
+
+- `remember` and `wrap_up` add a short note under a new fact that reads as how things stand.
+- The note suggests dated history or a pointer to the live state, and `remember` again with `replaces`.
+- It is mechanical and comes at the moment of writing, because a rule line alone doesn't change what gets
+  written.
+- Lessons are exempt: they are rules, not states.
 
 ## The hand-over
 
-A project's hand-over (`<project>/start-here.md`) is what a new session there reads first, so status
-prose in it goes stale the day after.
+A project's hand-over (`<project>/start-here.md`) is what a new session there reads first. So status prose
+in it goes stale the day after.
 
-**The shape:** what the project is; **Open**, one line each: what, waiting on whom (the user, the
-assistant, a date), how to check; how to run it; gotchas; what's settled (decisions not to bring up
-again). How things stand lives in the thing itself: git log, the live site, the logs. A finished item is
-deleted and gets a line in the project's `history.md`. Open items stay in the hand-over, not in memory
-threads.
+### The shape
 
-**The check** (`notes.handover_problems`): when `notes_edit` saves a `start-here.md` that is over 80 lines
-(`HANDOVER_MAX_LINES`) or has more than 3 status words (`STATUS_WORDS`: LIVE, pushed, shipped, deployed,
-merged, committed), its reply says so, with the shape (`notes.HANDOVER_HINT`). It never refuses.
-`notes_read` puts the check-first line above every `start-here.md`
-([wake-and-rules.md](wake-and-rules.md)). The `memory-wrap-up` and `notes-lint` skills describe the same
-shape.
+A hand-over holds:
+
+- what the project is;
+- **Open**, one line each: what, waiting on whom (the user, the assistant, a date), how to check;
+- how to run it;
+- gotchas;
+- what's settled (decisions not to bring up again).
+
+What stays out of it:
+
+- How things stand lives in the thing itself: git log, the live site, the logs.
+- A finished item is deleted and gets a line in the project's `history.md`.
+- Open items stay in the hand-over, not in memory threads.
+
+### The check
+
+When `notes_edit` saves a `start-here.md`, its reply says so, with the shape (`notes.HANDOVER_HINT`), if
+the file:
+
+- is over 80 lines (`HANDOVER_MAX_LINES`);
+- has more than 3 status words (`STATUS_WORDS`: LIVE, pushed, shipped, deployed, merged, committed).
+
+It never refuses.
+
+Also:
+
+- `notes_read` puts the check-first line above every `start-here.md`.
+- The `memory-wrap-up` and `notes-lint` skills describe the same shape.
+
+More: [wake-and-rules.md](wake-and-rules.md). Code: `notes.handover_problems`.
 
 ## Where to look
 
-- `memory_layer/memory.py`: `sort_fact`, `log_replacement`, `_replacement_undo`, `snapshot_worded`,
-  `SNAPSHOT_WORDING`, `SNAPSHOT_NOTE`, `USER_DECISIONS_RULE`.
-- `memory_layer/still_true.py`; its place in the night: `night.py`.
-- `memory_layer/server.py`: `_store` (the `replaced` log), `remember` and `wrap_up` (the snapshot note).
-- `memory_layer/notes.py`: `handover_problems`, `HANDOVER_HINT`.
-- Tests: `scripts/sorting_test.py`, `still_true_test.py`, `night_test.py` (the night's order).
+| Part | Where |
+|---|---|
+| Sorting and the snapshot note | `memory_layer/memory.py`: `sort_fact`, `log_replacement`, `_replacement_undo`, `snapshot_worded`, `SNAPSHOT_WORDING`, `SNAPSHOT_NOTE`, `USER_DECISIONS_RULE` |
+| The still-true pass | `memory_layer/still_true.py`; its place in the night: `night.py` |
+| The `replaced` log, the snapshot note | `memory_layer/server.py`: `_store` (the `replaced` log), `remember` and `wrap_up` (the snapshot note) |
+| The hand-over check | `memory_layer/notes.py`: `handover_problems`, `HANDOVER_HINT` |
+| Tests | `scripts/sorting_test.py`, `still_true_test.py`, `night_test.py` (the night's order) |
