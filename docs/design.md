@@ -85,7 +85,8 @@ Why: two copies drift apart.
 ### Who writes
 
 - The assistant's model writes everything stored as text.
-- Facts are written through `remember` and `wrap_up`.
+- Facts are written through `remember`, `wrap_up` and the worker (a stretch's facts). The night's
+  still-true pass rewrites or retires stale ones.
 - Moments are written through `wrap_up` or the worker.
 - Text is stored exactly as written.
 - The small local model, when switched on, writes moments only, never facts.
@@ -472,6 +473,7 @@ For a device with little storage, forgetting is part of how memory works. Princi
     └─ Stop/SessionEnd: archive_transcript ─────┘      ├── personal/store.db  notes
                          └── /turns ───────────────────├── library/store.db   outside sources
                                                        └── memory/transcripts/<session id>.jsonl
+                                                           and the index over them
                                                            embeddings: Ollama, qwen3-embedding:0.6b
  memory-worker timer, every 10 minutes (worker.py, ingest.py): for each stretch nobody wrapped up, one
     model call writes its moment and the facts worth keeping, saved at once
@@ -487,7 +489,7 @@ Each part:
 | The client: MCP entry, hooks, skills | [plugin.md](plugin.md), [clients.md](clients.md) | `.claude-plugin/`, `hooks/`, `skills/` |
 | The service, the hooks, the session copies | [service.md](service.md) | `service.py`, `server.py`, `turns.py`, `convert.py`, the four hook scripts |
 | Capture: stretches into moments and facts | [stretches.md](stretches.md) | `transcript.py`, `ingest.py`, `summarize.py`, `stretch_facts.py`, `worker.py` |
-| Search and the push | [search-and-push.md](search-and-push.md) | `memory.py`, `push_hook.py`, `passages.py` |
+| Search and the push | [search-and-push.md](search-and-push.md) | `memory.py`, `push_hook.py`, `passages.py`, `transcript_index.py` |
 | The rules and the wake note | [wake-and-rules.md](wake-and-rules.md) | `wake_hook.py`, `memory.session_wake_text` |
 | Changes applied at once, undo | [changes.md](changes.md) | `memory.apply_now`, `memory.undo_change` |
 | The night run | [daily-use.md](daily-use.md), [sorting.md](sorting.md) | `night.py`, `finder.py`, `repeats.py`, `still_true.py` |
@@ -539,7 +541,7 @@ so their claims weren't verified.
 | **LongtermMemory-MCP** | Local SQLite (WAL) shared by several sessions, decay by importance, pinned memories | A check on decay and multi-process code |
 | **mcp-memory-service** | Local MCP memory with decay and consolidation | |
 | **Sharpwave**, memagent, cogmemory, Engram | Small decay-and-consolidation servers; Sharpwave uses FSRS | FSRS not used: it needs a recall grade memory-layer doesn't have |
-| **Hindsight** (Vectorize.io) | Hooks capture coding-agent sessions; background consolidation; pages read at session start | Keyword plus embedding search was tried and dropped (section 2, Search) |
+| **Hindsight** (Vectorize.io) | Hooks capture coding-agent sessions; background consolidation; pages read at session start | Keyword plus embedding search: dropped for memories (section 2, Search), kept for transcript passages (section 2, Transcripts) |
 | **claude-mem** | Session capture for Claude Code | Moments, and layered recall |
 | **Basic Memory**, obsidian-memory-mcp | Memories as linked Markdown files | Here notes live in the store instead ([one-store.md](one-store.md)) |
 
