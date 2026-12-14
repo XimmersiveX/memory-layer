@@ -1,9 +1,13 @@
 # Notes: the layout the skills and the wake note expect
 
-Notes are documents in the store, read with `notes_read` and changed with `notes_edit`. How they are
-stored, their kinds and revisions: [one-store.md](one-store.md). This page is the layout: which note
-goes where, and what reads it. Nothing here is enforced except where it says so; it is what the wake
-note, the tools' replies and the skills assume.
+Notes are documents in the store, read with `notes_read` and changed with `notes_edit`.
+
+This page is the layout: which note goes where, and what reads it.
+
+Nothing here is enforced except where it says so. It is what the wake note, the tools' replies and the
+skills assume.
+
+More: how notes are stored, their kinds and revisions, [one-store.md](one-store.md).
 
 ## The paths
 
@@ -17,12 +21,27 @@ note, the tools' replies and the skills assume.
 | `wiki/index.md` | The wiki's contents page. A rule: it never fades. | Search. |
 | `wiki/sources/<name>.md` | What was read from outside, kept as it was. Entered as untrusted. | Reached through the research page that cites it. |
 
-`<project>` is the project folder's last part, the same name the wake note matches a session's folder
-by (`memory.folder_name`): a session opened in `~/code/garden` reads `garden/start-here.md`.
+### The project name
 
-A note's kind comes from its path (`notes.kind_for`): the two rules above, sources under
-`wiki/sources/`, research for the rest of `wiki/`, for dated file names and for `research*.md`, and a
-plain note for everything else. Any other path works; it is a plain note.
+`<project>` is the project folder's last part. It is the same name the wake note matches a session's
+folder by: a session opened in `~/code/garden` reads `garden/start-here.md`.
+
+Code: `memory.folder_name`.
+
+### A note's kind
+
+A note's kind comes from its path:
+
+| Path | Kind |
+|---|---|
+| `how-we-work.md`, `wiki/index.md` | rule (the two rules above) |
+| under `wiki/sources/` | source |
+| the rest of `wiki/`, dated file names, `research.md`, `research-*.md` | research |
+| everything else | a plain note |
+
+Any other path works; it is a plain note.
+
+Code: `notes.kind_for`.
 
 ## The hand-over
 
@@ -31,15 +50,20 @@ plain note for everything else. Any other path works; it is a plain note.
 - what the project is, how to run and test it, the gotchas, what's settled;
 - **Open:** one line each: what, waiting on whom, how to check.
 
-Finished work goes to `history.md`. How things stand lives in the thing itself (the code, `git log`,
-the logs), so the hand-over doesn't repeat it and can't go stale on it
-([sorting.md](sorting.md), "The hand-over"). Every read of a hand-over comes with a line saying it is a
-snapshot.
+What stays out of it:
+
+- Finished work goes to `history.md`.
+- How things stand lives in the thing itself (the code, `git log`, the logs). So the hand-over doesn't
+  repeat it and can't go stale on it.
+
+Every read of a hand-over comes with a line saying it is a snapshot.
+
+More: [sorting.md](sorting.md), "The hand-over".
 
 ## Front matter
 
 A note may start with front matter between `---` lines. The store reads these keys from it on every
-write; the rest is kept as written:
+write. The rest is kept as written.
 
 | Key | For |
 |---|---|
@@ -49,16 +73,21 @@ write; the rest is kept as written:
 | `sources` | On a research page: links to the sources it rests on, `"[[sources/name]]"`. |
 | `for` | On a source: the research page it was read for, `"[[Page]]"`. |
 
-The notes-lint skill also reads a hand-over's `status` (it checks projects marked `active`).
+The notes-lint skill also reads a hand-over's `status`: it checks projects marked `active`.
 
 ## Files that aren't notes
 
-A project's fixtures, mockups and other files live in `personal/files/<project>/` in the data root; a
-git-ignored `notes` link in the project's folder can point there. A Markdown file left in it becomes the
-note at that path on the worker's next run, and the file is removed (`note_files.adopt`).
+- A project's fixtures, mockups and other files live in `personal/files/<project>/` in the data root.
+- A git-ignored `notes` link in the project's folder can point there.
+- A Markdown file left in it becomes the note at that path on the worker's next run, and the file is
+  removed.
+
+Code: `note_files.adopt`.
 
 ## Where to look
 
-- `memory_layer/notes.py`: `kind_for`, `handover_problems`, the front matter readers.
-- `skills/memory-wrap-up/`, `skills/memory-keep/`, `skills/notes-lint/`: what each does with these notes.
-- `templates/how-we-work.md`: the starter rules; `scripts/install.sh` puts it in a new data root.
+| Where | What is there |
+|---|---|
+| `memory_layer/notes.py` | `kind_for`, `handover_problems`, the front matter readers |
+| `skills/memory-wrap-up/`, `skills/memory-keep/`, `skills/notes-lint/` | What each does with these notes |
+| `templates/how-we-work.md` | The starter rules; `scripts/install.sh` puts it in a new data root |

@@ -1,21 +1,26 @@
 # The docs
 
-How memory-layer works now. Each doc says what a part does, how it works, the rules the code depends on
-and where in the code to look. The code is the truth; a doc that disagrees with it is a bug.
+How memory-layer works now.
+
+Each doc says:
+
+- what a part does;
+- how it works;
+- the rules the code depends on;
+- where in the code to look.
+
+The code is the truth. A doc that disagrees with it is a bug.
 
 ## Reading order
 
-1. [design.md](design.md): the goal, the design rules with their reasons, strength and fading, and how
-   the pieces fit. Start here.
-2. [daily-use.md](daily-use.md): what happens on its own, what to ask, the night run, running and
-   repairing it.
-3. [service.md](service.md), then [stretches.md](stretches.md): how a session reaches memory, and how it
-   becomes moments and facts.
-4. [search-and-push.md](search-and-push.md) and [wake-and-rules.md](wake-and-rules.md): how memory gets
-   back into a session.
-5. [changes.md](changes.md) and [sorting.md](sorting.md): what memory changes on its own, and how to take
-   it back.
-6. The rest as needed.
+| # | Read | For |
+|---|---|---|
+| 1 | [design.md](design.md) | The goal, the design rules with their reasons, strength and fading, and how the pieces fit. Start here. |
+| 2 | [daily-use.md](daily-use.md) | What happens on its own, what to ask, the night run, running and repairing it. |
+| 3 | [service.md](service.md), then [stretches.md](stretches.md) | How a session reaches memory, and how it becomes moments and facts. |
+| 4 | [search-and-push.md](search-and-push.md) and [wake-and-rules.md](wake-and-rules.md) | How memory gets back into a session. |
+| 5 | [changes.md](changes.md) and [sorting.md](sorting.md) | What memory changes on its own, and how to take it back. |
+| 6 | The rest | As needed. |
 
 ## Every doc
 
