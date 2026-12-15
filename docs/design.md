@@ -533,18 +533,18 @@ More: [clients.md](clients.md).
 
 ## 7. Related work
 
-Each big idea here has been tried somewhere. Most projects below are described only in their own READMEs,
-so their claims weren't verified.
+Each big idea here has been tried somewhere. Each row matches the project's own README or paper as last
+read; their claims weren't tested.
 
 | Project | What it shares with memory-layer | Taken from it, or not |
 |---|---|---|
 | **MemoryBank** (arXiv 2305.10250) | An Ebbinghaus forgetting curve; recall strengthens a memory; raw logs plus summaries | The basis of the fading model |
-| **FadeMem** | Decay with short- and long-term layers | Background for tuning |
-| **Letta (MemGPT) sleep-time agents** | A background agent reworks memory while the main one is idle | The curator |
+| **FadeMem** (arXiv 2601.18642) | Decay over a two-layer memory, slowed by relevance and use | Background for tuning |
+| **Letta (MemGPT)** sleep-time compute, now "dreaming" in Letta Code | The agent periodically rewrites its own memory in the background | The curator |
 | **Zep / Graphiti** | Contradicted facts get an end date instead of being deleted | The same idea as superseding |
 | **LongtermMemory-MCP** | Local SQLite (WAL) shared by several sessions, decay by importance, pinned memories | A check on decay and multi-process code |
-| **mcp-memory-service** | Local MCP memory with decay and consolidation | |
-| **Sharpwave**, memagent, cogmemory, Engram | Small decay-and-consolidation servers; Sharpwave uses FSRS | FSRS not used: it needs a recall grade memory-layer doesn't have |
+| **mcp-memory-service** | Local MCP memory with scheduled consolidation and controlled forgetting | |
+| **Xanima** (formerly Sharpwave), memagent, Mnemo (cogmemory), Engram | Small decay-and-consolidation memories: Xanima an MCP server, memagent a library with an MCP server, Mnemo and Engram Python libraries; Xanima uses FSRS | FSRS not used: it needs a recall grade memory-layer doesn't have |
 | **Hindsight** (Vectorize.io) | Hooks capture coding-agent sessions; background consolidation; pages read at session start | Keyword plus embedding search: dropped for memories (section 2, Search), kept for transcript passages (section 2, Transcripts) |
 | **claude-mem** | Session capture for Claude Code | Moments, and layered recall |
 | **Basic Memory**, obsidian-memory-mcp | Memories as linked Markdown files | Here notes live in the store instead ([one-store.md](one-store.md)) |
