@@ -108,6 +108,14 @@ async def main() -> int:
             moms = text_of(r)
             print("moments ->", moms)
 
+            # Going deeper: a recall line's id opens that session; a fact's id opens the session it came from.
+            moment_id = re.search(r"\[moment\] Planning a vegetable garden.*?\(id ([0-9a-f]{8})", facts_out).group(1)
+            marigold_id = re.search(r"Claude suggested adding marigolds.*?id ([0-9a-f]{8})", facts_out).group(1)
+            opened = text_of(await session.call_tool("moments", {"id": moment_id}))
+            opened_by_fact = text_of(await session.call_tool("moments", {"id": marigold_id}))
+            opened_bad = text_of(await session.call_tool("moments", {"id": "ffffffff"}))
+            print("moments (by id) ->", opened, "\n(by fact id) ->", opened_by_fact, "\n(bad id) ->", opened_bad)
+
             # Moments by date: no query lists newest first; filters narrow it.
             r = await session.call_tool("moments", {"since": "today", "source": "chat"})
             latest = text_of(r)
@@ -248,6 +256,7 @@ async def main() -> int:
             print("writers ->", writers, fact_writers)
             con = sqlite3.connect(TEST_DATA / "memory" / "store.db")
             push_used = con.execute("SELECT memory_id FROM uses WHERE how='push_used'").fetchall()
+            opens = con.execute("SELECT substr(memory_id, 1, 8), query FROM uses WHERE how='open'").fetchall()
             plant_id = con.execute("SELECT id FROM memories WHERE text LIKE 'Jack decided to plant marigolds%'").fetchone()[0]
             con.close()
 
@@ -363,6 +372,11 @@ async def main() -> int:
           and "Claude suggested adding marigolds; Jack has not decided.  (claude, suggested" in facts_out
           and "[moment] Planning a vegetable garden" in facts_out
           and "garden" in moms.lower() and "drip" in moms.lower()
+          and "A line not enough? Open it by its id" in facts_out and moms.endswith("has the exact words.")
+          and opened.startswith("## Planning a vegetable garden") and f"id {moment_id}" in opened
+          and opened.endswith("has the exact words.") and opened_by_fact == opened
+          and opened_bad.startswith("No memory has id ffffffff")
+          and opens == [(moment_id, moment_id), (moment_id, marigold_id)]  # each open counts as a use
           and latest.startswith("## Planning a vegetable garden") and ", chat, written by fable-5-2, id " in latest
           and no_code == "No sessions match those filters."
           and bad_since.startswith("Couldn't read since=")
@@ -403,8 +417,8 @@ async def main() -> int:
           # recall and a just-pushed memory: one short line, the slot goes to the next hit.
           and f"- already in context (pushed with the user's message): Jack decided to plant marigolds" in marked
           and f"(id {plant_id[:8]}, score" in marked
-          and len([ln for ln in marked.splitlines() if not ln.startswith("- already in context")]) == 1
-          and "already in context" not in unmarked and len(unmarked.splitlines()) == 1
+          and len([ln for ln in marked.splitlines() if ln.startswith("- ") and not ln.startswith("- already in context")]) == 1
+          and "already in context" not in unmarked and len([ln for ln in unmarked.splitlines() if ln.startswith("- ")]) == 1
           and "Jack decided to plant marigolds" in unmarked and rec_left == []
           and all("already in context" not in t and "Jack decided to plant marigolds" in t for t in not_marked.values())
           # Proposals left from before: listed and decided over MCP; the wake note never lists them.

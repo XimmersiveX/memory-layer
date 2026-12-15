@@ -293,7 +293,8 @@ async def recall(query: str, limit: int = 5, jog: bool = False, library: bool = 
     """Search long-term memory: facts, plus past sessions (moments) as one-line hits, then the
     best-matching notes (marked [note]: path > section; read one with `notes_read`).
     Use a short natural-language query, e.g. "vector store decision" or
-    "Python tooling preferences". For a moment's full summary, call `moments`.
+    "Python tooling preferences". Every line has an id: when a line isn't enough, open it with
+    `moments(id=...)` for that session's summary, or `passages(id=..., query=...)` for its exact words.
     A research note shows its date and pace, and its sources in the library. The library (what was
     read from outside) is searched only when nothing else is found, or with library=true.
     project / kind (note, research, source, rule) narrow the notes to one project or kind; with either,
@@ -332,6 +333,8 @@ async def recall(query: str, limit: int = 5, jog: bool = False, library: bool = 
         shown += [(h["score"], notes.hit_line(h)) for h in note_hits]
         shown.sort(key=lambda x: -x[0])  # memories and notes together, best first (stable for ties)
         lines = "\n".join(line for _, line in shown)
+        if hits:
+            lines += "\n" + memory.OPEN_HINT
         if any(h.get("fallback") for h in note_hits):
             lines += "\n(Nothing close in memory or the notes, so the library was searched too.)"
         if jog:
@@ -345,10 +348,44 @@ async def recall(query: str, limit: int = 5, jog: bool = False, library: bool = 
     return await _run(work)
 
 
+def _open_moment(con, ref: str) -> str:
+    """`moments(id=...)`: the one moment a recall or pushed line named, counted as a use ('open'). A fact's id
+    opens the moment it came from; a session id, that session's latest moment."""
+    ref = ref.strip()
+    try:
+        r = memory.resolve_memory(con, ref, live=False)
+    except ValueError as e:
+        try:
+            sid = passages_mod.find_session(con, ref)[0]
+        except ValueError:
+            return str(e)
+        r = memory.get_moment(con, sid)
+        if r is None:
+            return f"Session {sid[:memory.SHORT_ID]} has no moment yet: `passages` with its id has its words."
+    if r["kind"] == "fact":
+        fact = r
+        r = memory.get(con, fact["source_id"]) if fact["source_id"] else None
+        if r is None or r["kind"] != "moment":
+            sid = memory.conversation(con, fact)
+            r = memory.get_moment(con, sid) if sid else None
+        if r is None:
+            return f"The fact {fact['id'][:memory.SHORT_ID]} came from no stored session: {memory.format_line(fact)}"
+    for _ in range(5):  # a rewritten or merged moment: show what replaced it
+        newer = memory.get(con, r["superseded_by"]) if r["superseded_by"] else None
+        if newer is None:
+            break
+        r = newer
+    memory.use(con, r["id"], "open", query=ref)
+    return memory.format_moment(r) + "\n" + memory.PASSAGES_HINT
+
+
 @server.tool()
-async def moments(query: str = "", limit: int = 3, since: str = "", source: str = "", project: str = "") -> str:
+async def moments(query: str = "", limit: int = 3, since: str = "", source: str = "", project: str = "",
+                  id: str = "") -> str:
     """Summaries of past sessions (Claude Code sessions, plus chat-tab chats from older
     versions): title, date and time, summary, decisions and open items.
+    - With an id: open exactly that one: a moment's id from `recall` or a push, a fact's id (opens the
+      session it came from), or a session id. Use it when a recall or pushed line isn't enough.
     - With a query: search by meaning, for "what did we talk about / work on / decide about X".
     - With no query: list the newest sessions first. Use this for "where did we leave off",
       "what did we do today", "the session I just wrapped up": search can't tell what is recent.
@@ -359,6 +396,8 @@ async def moments(query: str = "", limit: int = 3, since: str = "", source: str 
     find cold ones with `recall` and jog=true. For the exact words of a session, `passages` with its id."""
 
     def work(con):
+        if id.strip():
+            return _open_moment(con, id)
         try:
             since_at = memory.parse_since(since)
         except ValueError:
@@ -371,7 +410,9 @@ async def moments(query: str = "", limit: int = 3, since: str = "", source: str 
             return "\n\n".join(memory.format_moment(r) for r in rows) or "No sessions match those filters."
         match = memory.moment_filter(since=since_at, source=source, project=project)
         hits = memory.search_and_use(con, query, kinds=("moment",), limit=n, match=match)
-        return "\n\n".join(memory.format_moment(r, s) for s, r in hits) or (
+        if hits:
+            return "\n\n".join([*(memory.format_moment(r, s) for s, r in hits), memory.PASSAGES_HINT])
+        return (
             "No matching sessions." if (since or source or project) else "No past sessions stored yet.")
 
     return await _run(work)

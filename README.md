@@ -43,7 +43,7 @@ and this went into Claude's context with it:
 
 ```markdown
 - [moment] Search by ingredient, first cut (2026-12-12): Sam wanted recipes
-  searchable by what's in the fridge.  (more: `moments`, score 0.73, id 9a9f1b31)
+  searchable by what's in the fridge.  (id 9a9f1b31, score 0.73)
 - Lesson: recipe-box's test recipes use plural ingredient names, so a search
   test must include plurals.
   (claude, lesson, 2026-12-12, id 8fee8204, score 0.67)

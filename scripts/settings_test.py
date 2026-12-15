@@ -86,7 +86,7 @@ check("no file: defaults", r["THINKER"] == "claude" and r["CLAUDE_MODEL"] == "so
 check("no file: no problems", r["problems"] == [], str(r["problems"]))
 check("no file: cut-offs 0.65/0.71, feedback off, pushes arrive quietly", r["PUSH_MIN"] == [0.65, 0.71]
       and r["FEEDBACK"] is False and "one short line" not in r["push"] and "push_labels" not in r["push"]
-      and r["push"].endswith("`recall` and `moments` have more."), r["push"])
+      and r["push"].endswith("`recall` searches wider."), r["push"])
 check("no file: prompts say 'the user'", "conversations with the user." in r["conversation"]
       and "by name" not in r["conversation"] and "the user's future self" in r["standard"], r["conversation"][:200])
 check("no file: every placeholder filled", no_template_left(r))

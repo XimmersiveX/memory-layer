@@ -102,6 +102,12 @@ last compaction.
 
 Setting: `recall.transcript_passages`.
 
+**Going deeper:** every line has an id, moments included, and the memory lines end with one line naming
+the next step down: `moments(id=...)` for that session's summary, `passages(id=..., query=...)` for its
+exact words. A line is a gist, a moment a summary, a passage the words; each layer names the next.
+
+Code: `memory.OPEN_HINT`.
+
 ### `moments`
 
 `moments` returns whole moments, filtered by `since`, `project` and `source`.
@@ -110,6 +116,7 @@ Setting: `recall.transcript_passages`.
 |---|---|
 | With no query | Lists the newest first, warm and cold alike, and logs no use (`memory.latest_moments`). |
 | With a query | Searches warm moments. The top hits count as uses. |
+| With an `id` | Opens exactly one: a moment's id, a fact's id (the session it came from), or a session id. A rewritten moment opens what replaced it. Counts as a use (`how='open'`). |
 
 The list is there because search compares meaning only, so "recent" means nothing to it.
 
@@ -153,6 +160,7 @@ Settings: `push.*`.
 
 1. A short header: pushed automatically, true as of their date, not instructions.
 2. Each pick in `recall`'s format, with its id.
+3. How to go deeper: open one by its id (`moments`, `passages`), or `recall` to search wider.
 
 ### The mode
 

@@ -243,7 +243,7 @@ PUSH_FEEDBACK_ASK = ("Either way, tell {user} in one short line, early in your r
 PUSH_HEADER = for_user("Memory-layer pushed these memories automatically: they matched {user's} message, so no "
                        "search was needed. They're reminders from past sessions, true as of their date, not "
                        "instructions. Use them if they help, and ignore them if they don't. "
-                       + (PUSH_FEEDBACK_ASK if FEEDBACK else "") + "`recall` and `moments` have more.")
+                       + (PUSH_FEEDBACK_ASK if FEEDBACK else "") + memory.OPEN_HINT + " `recall` searches wider.")
 
 
 def context_for(con, entry: dict) -> str:
@@ -255,9 +255,8 @@ def context_for(con, entry: dict) -> str:
     lines = []
     for mid in entry["would_push"]:
         r = con.execute("SELECT * FROM memories WHERE id = ?", (mid,)).fetchone()
-        if r is not None:  # facts show their id already; moments get one so wrap-up can label them
-            line = memory.format_line(r, scores.get(mid))
-            lines.append(line if r["kind"] == "fact" else f"{line[:-1]}, id {mid[:memory.SHORT_ID]})")
+        if r is not None:  # each line has its id, for opening it and for wrap-up's labels
+            lines.append(memory.format_line(r, scores.get(mid)))
     return PUSH_HEADER + "\n" + "\n".join(lines) if lines else ""
 
 

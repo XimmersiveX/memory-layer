@@ -22,13 +22,14 @@ description: How to look things up in memory-layer - recall vs moments vs passag
   date instead.
 - **Memories fade when unused and go cold.** Normal search skips cold memory; `jog=true` searches only
   cold memory and warms the top hits again.
-- **`recall` shows moments as one line.** For a moment's full summary, decisions and open items, call
-  `moments` with its title as the query.
+- **Every layer names the next one down.** A push or `recall` line is a gist; when it isn't enough, open
+  it by its id: `moments(id=...)` for that session's summary, decisions and open items (a fact's id opens
+  the session it came from), then `passages(id, query)` for the exact words.
 - **`recall` ends with older words:** two dated passages from other sessions' transcripts. They often hold
   what the memories don't (a number, a name, what was said), but they are what was true then: newer
   memory, and what the conversation shows now, win over them.
 - **Look before saying "I don't know."** When memory says "we did this" and the detail is missing, call
-  `passages(id, query)` with the moment's id (shown by `moments`) or the fact's id: it reads that
+  `passages(id, query)` with the moment's or fact's id (every line shows one): it reads that
   session's transcript and returns the exact words, with the turns either side. When memory has nothing
   at all, `passages(query=...)` with no id searches every session's words before you say it isn't there.
   What was said only, not tool output. Old chat-tab moments have no transcript; for a public thing (a
