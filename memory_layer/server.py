@@ -351,14 +351,14 @@ async def recall(query: str, limit: int = 5, jog: bool = False, library: bool = 
 def _open_moment(con, ref: str) -> str:
     """`moments(id=...)`: the one moment a recall or pushed line named, counted as a use ('open'). A fact's id
     opens the moment it came from; a session id, that session's latest moment."""
-    ref = ref.strip()
+    ref = ref.strip().lower()
     try:
         r = memory.resolve_memory(con, ref, live=False)
-    except ValueError as e:
-        try:
-            sid = passages_mod.find_session(con, ref)[0]
-        except ValueError:
-            return str(e)
+    except ValueError as e:  # not a memory: maybe a session id (passages.find_session's fallback, without its re-resolve)
+        found = passages_mod.archived(ref) if passages_mod.SESSION_ID.match(ref) else {}
+        if len(found) != 1:
+            return f"{ref} matches {len(found)} sessions; use more characters." if found else str(e)
+        sid = next(iter(found))
         r = memory.get_moment(con, sid)
         if r is None:
             return f"Session {sid[:memory.SHORT_ID]} has no moment yet: `passages` with its id has its words."
@@ -370,11 +370,7 @@ def _open_moment(con, ref: str) -> str:
             r = memory.get_moment(con, sid) if sid else None
         if r is None:
             return f"The fact {fact['id'][:memory.SHORT_ID]} came from no stored session: {memory.format_line(fact)}"
-    for _ in range(5):  # a rewritten or merged moment: show what replaced it
-        newer = memory.get(con, r["superseded_by"]) if r["superseded_by"] else None
-        if newer is None:
-            break
-        r = newer
+    r = memory._live(con, r["id"])  # a rewritten or merged moment: show what replaced it
     memory.use(con, r["id"], "open", query=ref)
     return memory.format_moment(r) + "\n" + memory.PASSAGES_HINT
 
@@ -411,10 +407,9 @@ async def moments(query: str = "", limit: int = 3, since: str = "", source: str 
             return "\n\n".join(memory.format_moment(r) for r in rows) or "No sessions match those filters."
         match = memory.moment_filter(since=since_at, source=source, project=project)
         hits = memory.search_and_use(con, query, kinds=("moment",), limit=n, match=match)
-        if hits:
-            return "\n\n".join([*(memory.format_moment(r, s) for s, r in hits), memory.PASSAGES_HINT])
-        return (
-            "No matching sessions." if (since or source or project) else "No past sessions stored yet.")
+        if not hits:
+            return "No matching sessions." if (since or source or project) else "No past sessions stored yet."
+        return "\n\n".join([*(memory.format_moment(r, s) for s, r in hits), memory.PASSAGES_HINT])
 
     return await _run(work)
 
