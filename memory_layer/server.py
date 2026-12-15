@@ -385,7 +385,8 @@ async def moments(query: str = "", limit: int = 3, since: str = "", source: str 
     """Summaries of past sessions (Claude Code sessions, plus chat-tab chats from older
     versions): title, date and time, summary, decisions and open items.
     - With an id: open exactly that one: a moment's id from `recall` or a push, a fact's id (opens the
-      session it came from), or a session id. Use it when a recall or pushed line isn't enough.
+      session it came from), or a session id. Use it when a recall or pushed line isn't enough. The other
+      arguments are ignored; opening counts as a use, so a cold moment comes back warm.
     - With a query: search by meaning, for "what did we talk about / work on / decide about X".
     - With no query: list the newest sessions first. Use this for "where did we leave off",
       "what did we do today", "the session I just wrapped up": search can't tell what is recent.

@@ -267,13 +267,13 @@ def activity(con, days=45, at=None) -> dict:
     day = {}
     for i in range(days):
         d = (memory._parse(start + "T00:00:00") + timedelta(days=i)).strftime("%Y-%m-%d")
-        day[d] = {"day": d, "moments": 0, "facts": 0, "recall": 0, "push_used": 0, "prompts": 0, "pushed": 0}
+        day[d] = {"day": d, "moments": 0, "facts": 0, "recall": 0, "push_used": 0, "open": 0, "prompts": 0, "pushed": 0}
     for kind, d, n in con.execute("SELECT kind, substr(created,1,10), COUNT(*) FROM memories WHERE created >= ? "
                                   "GROUP BY 1,2", (start,)):
         if d in day:
             day[d]["moments" if kind == "moment" else "facts"] += n
     for how, d, n in con.execute("SELECT how, substr(at,1,10), COUNT(*) FROM uses WHERE at >= ? GROUP BY 1,2", (start,)):
-        if d in day and how in ("recall", "push_used"):
+        if d in day and how in ("recall", "push_used", "open"):
             day[d][how] += n
     for d, (prompts, pushed) in _push_days().items():
         if d in day:

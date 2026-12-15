@@ -2055,9 +2055,10 @@ def format_line(r, score: float | None = None, pushed: bool = False) -> str:
 
 # The next step down, named under every list of memory lines (recall, push) and every moment shown: a line is
 # a gist, a moment a summary, a passage the exact words (docs/search-and-push.md, "Going deeper").
-OPEN_HINT = ("A line not enough? Open it by its id: `moments` gives that session's summary, `passages` (with "
-             "what you're looking for) its exact words.")
-PASSAGES_HINT = "Detail still missing? `passages` with this id and what you're looking for has the exact words."
+OPEN_HINT = ("A memory line not enough? Open it by its id: `moments` gives that session's summary, `passages` "
+             "(with what you're looking for) its exact words.")
+PASSAGES_HINT = ("Detail still missing? `passages` with a moment's id and what you're looking for has the exact "
+                 "words.")
 
 
 def format_moment(r, score: float | None = None, at=None) -> str:

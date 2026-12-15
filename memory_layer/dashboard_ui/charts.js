@@ -278,8 +278,8 @@ export function activityChart(days) {
     return { rows: rows(i), x: box.left + (geometry ? geometry.l + (i + 0.5) * geometry.band : 0), y: box.top + 24 };
   }, mark);
 
-  const table = dataTable(['Day', 'Moments', 'Facts', 'Recall uses', 'Push uses', 'Prompts', 'Pushes'],
-    days.slice().reverse().map((d) => [day(d.day, { weekday: true }), num(d.moments), num(d.facts), num(d.recall), num(d.push_used), num(d.prompts), num(d.pushed)]),
+  const table = dataTable(['Day', 'Moments', 'Facts', 'Recall uses', 'Push uses', 'Opened by id', 'Prompts', 'Pushes'],
+    days.slice().reverse().map((d) => [day(d.day, { weekday: true }), num(d.moments), num(d.facts), num(d.recall), num(d.push_used), num(d.open), num(d.prompts), num(d.pushed)]),
     'Activity per day');
   return figure(`The last ${days.length} days`, 'per day', wrap, null, table);
 }
@@ -287,7 +287,7 @@ export function activityChart(days) {
 function activitySummary(days) {
   const sum = (key) => days.reduce((a, d) => a + d[key], 0);
   return `Three bar charts over ${days.length} days: ${num(sum('moments'))} moments and ${num(sum('facts'))} facts made, `
-    + `${num(sum('recall') + sum('push_used'))} uses, ${num(sum('pushed'))} pushes. Use the arrow keys to read each day, or open the table below.`;
+    + `${num(sum('recall') + sum('push_used') + sum('open'))} uses, ${num(sum('pushed'))} pushes. Use the arrow keys to read each day, or open the table below.`;
 }
 
 // ---------- one memory's strength over time ----------

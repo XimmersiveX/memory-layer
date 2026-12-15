@@ -101,6 +101,7 @@ put(F_EVIL, "fact", EVIL, who="claude", status="lesson", strength=0.7, last_used
 con.execute("INSERT INTO links (a, b, kind, reason, created) VALUES (?,?,?,?,?)", (F_LIVE, F_OLD, "corrects", "measured", ago(2)))
 for i, how in enumerate(("recall", "recall", "push_used")):
     con.execute("INSERT INTO uses (memory_id, at, how, score, query) VALUES (?,?,?,?,?)", (F_LIVE, ago(3 - i), how, 0.7, "gate wood"))
+con.execute("INSERT INTO uses (memory_id, at, how, score, query) VALUES (?,?,?,?,?)", (M1, ago(1), "open", None, M1[:8]))
 con.execute("INSERT INTO threads (id, text, project, status, origin, opened, strength, last_used, half_life, embedding, updated)"
             " VALUES (?,?,?,?,?,?,?,?,?,?,?)", ("t" * 32, "Paint the gate by 2027-04-01.", "garden", "open", "wrap_up", ago(4), 1.0,
                                                ago(4), 30.0, EMB, ago(4)))
@@ -155,7 +156,7 @@ ov = dashboard.overview(v)
 c = ov["counts"]
 check("overview: live facts and moments counted", (c["live_facts"], c["live_moments"]) == (3, 1), str(c))
 check("overview: one cold, one superseded", (c["cold"], c["superseded"]) == (1, 1), str(c))
-check("overview: threads, reviews, notes, uses", (c["threads_open"], c["reviews_open"], c["notes"]["personal"], c["uses"]) == (1, 1, 1, 3), str(c))
+check("overview: threads, reviews, notes, uses", (c["threads_open"], c["reviews_open"], c["notes"]["personal"], c["uses"]) == (1, 1, 1, 4), str(c))
 check("overview: strength bins sum to the live memories", sum(ov["strength_bins"]) == 4, str(ov["strength_bins"]))
 check("overview: the night's line and the writer mix", ov["night"]["line"] and "claude-opus-5-5" in ov["live_by_model"], str(ov["night"]))
 check("overview: going cold is soonest first", [x["days_to_cold"] for x in ov["going_cold"]] ==
@@ -251,6 +252,7 @@ check("note: unknown path or revision is NotFound", raises(dashboard.NotFound, d
 a = dashboard.activity(v, days=7)
 check("activity: seven days, the push log's lines counted, a bad line skipped",
       len(a["days"]) == 7 and sum(x["prompts"] for x in a["days"]) == 6 and sum(x["pushed"] for x in a["days"]) == 1, str(a["days"][-1]))
+check("activity: a moment opened by its id is counted", sum(x["open"] for x in a["days"]) == 1, str(a["days"]))
 check("activity: the push log's old days are counted though the file is large (no tail cut)",
       dashboard.activity(v, days=45)["days"][4]["prompts"] == 1, str(dashboard.activity(v, days=45)["days"][4]))
 check("activity: days is clamped", len(dashboard.activity(v, days=10**9)["days"]) == 366 and len(dashboard.activity(v, days=0)["days"]) == 1)

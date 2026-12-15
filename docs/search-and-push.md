@@ -116,7 +116,7 @@ Code: `memory.OPEN_HINT`.
 |---|---|
 | With no query | Lists the newest first, warm and cold alike, and logs no use (`memory.latest_moments`). |
 | With a query | Searches warm moments. The top hits count as uses. |
-| With an `id` | Opens exactly one: a moment's id, a fact's id (the session it came from), or a session id. A rewritten moment opens what replaced it. Counts as a use (`how='open'`). |
+| With an `id` | Opens exactly one: a moment's id, a fact's id (the session it came from), or a session id; the other arguments are ignored. A rewritten moment opens what replaced it. Counts as a use (`how='open'`), so a cold moment comes back warm. |
 
 The list is there because search compares meaning only, so "recent" means nothing to it.
 

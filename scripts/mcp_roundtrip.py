@@ -372,7 +372,7 @@ async def main() -> int:
           and "Claude suggested adding marigolds; Jack has not decided.  (claude, suggested" in facts_out
           and "[moment] Planning a vegetable garden" in facts_out
           and "garden" in moms.lower() and "drip" in moms.lower()
-          and "A line not enough? Open it by its id" in facts_out and moms.endswith("has the exact words.")
+          and "A memory line not enough? Open it by its id" in facts_out and moms.endswith("has the exact words.")
           and opened.startswith("## Planning a vegetable garden") and f"id {moment_id}" in opened
           and opened.endswith("has the exact words.") and opened_by_fact == opened
           and opened_bad.startswith("No memory has id ffffffff")
