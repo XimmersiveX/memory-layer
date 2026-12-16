@@ -32,7 +32,7 @@ own file tools: read with line numbers, exact-replace edit.
 | Kind | Fades | Changed by | When it changes |
 |---|---|---|---|
 | moment, fact, thread (memory) | yes ([design.md](design.md), strength and fading) | the assistant; the user corrects or undoes, never hand-edits | a replacement, the old one kept and linked |
-| note (hand-over, ideas, history) | half-life 180 days | the user and the assistant | revised in place |
+| note (start-here, ideas, history) | half-life 180 days | the user and the assistant | revised in place |
 | research (the wiki, dated files) | half-life 60 days | the user and the assistant | revised, as newer data overtakes it |
 | source (what was read from outside) | half-life 365 days | whoever saves the source; its text is someone else's | a newer copy of the source |
 | rule (the rules note, the wiki index) | never | the user decides; no step that runs on its own writes rules | revisions |
@@ -41,7 +41,7 @@ own file tools: read with line numbers, exact-replace edit.
 
 - A note fades from its last read, edit or search hit, with the same boost as a memory.
 - Use stretches its half-life up to 365 days.
-- A hand-over rewritten every session never fades. What nobody touches does.
+- A start-here note rewritten every session never fades. What nobody touches does.
 
 Code: `NOTE_HALF_LIFE`, `NOTE_HALF_LIFE_CAP`.
 
@@ -146,7 +146,7 @@ Code: `note_files.adopt`.
 
 The reply from `notes_edit` also says when:
 
-- a hand-over is too long or reads as a status log ([sorting.md](sorting.md), "The hand-over");
+- a start-here note is too long or reads as a status log ([sorting.md](sorting.md), "The start-here note");
 - a `pace` isn't one of the three;
 - the rules note outgrows its room ([wake-and-rules.md](wake-and-rules.md)).
 
@@ -217,7 +217,7 @@ A plugin that can't reach its server says so instead of "nothing found".
 
 | Part | Code |
 |---|---|
-| The store functions, search, `for_recall`, `handover_problems` | `memory_layer/notes.py` |
+| The store functions, search, `for_recall`, `start_here_problems` | `memory_layer/notes.py` |
 | Files and import | `memory_layer/note_files.py`, `notes_import.py` |
 | `NOTES_SCHEMA`, `PERSONAL_SCHEMA`, `connect` (the views over both note stores) | `memory_layer/memory.py` |
 | `notes_read`, `notes_edit`, `notes_history`, `recall` | `memory_layer/server.py` |

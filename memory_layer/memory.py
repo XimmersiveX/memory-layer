@@ -1741,8 +1741,8 @@ def format_change(c) -> str:
 # relevant memory in as fast as possible). A snapshot: as fresh as its last rewrite.
 
 WAKE_PATH = SYSTEM_DIR / "wake.md"
-# Said where claims come in, the wake note and a hand-over read with notes_read: 4 of the 6 lessons
-# the night linked as one mistake (repeating a status without checking) came from a hand-over or the wake note,
+# Said where claims come in, the wake note and a start-here note read with notes_read: 4 of the 6 lessons
+# the night linked as one mistake (repeating a status without checking) came from a start-here note or the wake note,
 # and the rule in how-we-work alone wasn't holding (docs/wake-and-rules.md).
 CHECK_FIRST = ("_A snapshot, not the live state: before repeating any status or count from it, check the thing "
                "itself (the code, queue, log or machine)._")

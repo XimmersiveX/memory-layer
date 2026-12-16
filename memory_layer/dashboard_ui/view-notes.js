@@ -82,7 +82,7 @@ export const notes = {
     clear(region);
     if (!items.length) {
       const filtered = f.q || f.project || f.kind;
-      region.append(empty(filtered ? 'No note matches' : 'No notes yet', filtered ? 'Nothing fits these filters.' : 'Notes are each project’s hand-over, ideas and history, and the wiki.',
+      region.append(empty(filtered ? 'No note matches' : 'No notes yet', filtered ? 'Nothing fits these filters.' : 'Notes are each project’s start-here note, ideas and history, and the wiki.',
         filtered ? h('a', { class: 'btn', href: '#/notes?all=1', text: 'Clear the filters' }) : null));
       return;
     }

@@ -146,7 +146,7 @@ The assistant lists open threads, each with a short id (`threads`).
 - Say "that's done" (or "drop that") and the assistant closes it.
 - A thread nobody mentions for about five weeks goes quiet. It drops off the list without being marked done.
 - "Show quiet threads too" brings those back.
-- A project's own open work stays in its hand-over, not in threads.
+- A project's own open work stays in its start-here note, not in threads.
 
 ### "What do you remember about X?"
 
@@ -184,11 +184,11 @@ The reply says "Filed under <folder>. Written by <model>."
 
 - The worker writes it within about 40 minutes (the stretch gap, then the next worker run).
 - The next session in the same folder gets that moment's open items as "Left open last time" (at most 4)
-  instead of a hand-over.
+  as its hand-over.
 
 Good to know:
 
-- **In a project folder**, the project's own hand-over is updated first. Wrap-up never replaces it.
+- **In a project folder**, the project's start-here note is updated first. Wrap-up never replaces it.
 - **Facts go into memory only when something personal or cross-project came up.** A coding project's facts
   belong in the project: how to work on the code in `AGENTS.md`, status and decisions in its notes in the
   store.

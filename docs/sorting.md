@@ -1,6 +1,6 @@
 # Sorting memory by how fast it goes stale
 
-A wrong claim usually starts from current state stored as prose: a fact, a hand-over line or a summary
+A wrong claim usually starts from current state stored as prose: a fact, a start-here line or a summary
 that was true when written and has gone stale since.
 
 So memory keeps what stays true, and something goes back over old facts once things change.
@@ -13,7 +13,7 @@ So memory keeps what stays true, and something goes back over old facts once thi
    - it says what happened and when ("on <date> the notes moved into the store");
    - it points to where the live state is (a command, a file, a tool).
 3. **History is moments:** dated, never edited, read as the past.
-4. **A project's hand-over is a short structured list** (below, "The hand-over").
+4. **A project's start-here note is a short structured list** (below, "The start-here note").
 
 ## What is built
 
@@ -24,7 +24,7 @@ So memory keeps what stays true, and something goes back over old facts once thi
 | Corrections made in a session are logged and undoable like a sort | `memory.log_replacement`, from `remember` and `wrap_up` |
 | A note under a new fact that is worded as a snapshot | `memory.snapshot_worded`, `SNAPSHOT_NOTE` |
 | The stretch step's facts prompt and the `memory-keep` skill ask for dated history | `summarize.facts_prompt`, `skills/memory-keep/` |
-| A check on a hand-over when it is saved | `notes.handover_problems` |
+| A check on a start-here note when it is saved | `notes.start_here_problems` |
 
 ## What is not built
 
@@ -35,7 +35,7 @@ So memory keeps what stays true, and something goes back over old facts once thi
 - **Notes are not evidence.** The pass reads a fact against newer memories only, not against note
   sections. What only the machine or the code can tell is logged as `check` and left alone.
 - **Nothing blocks at write time.** Snapshot wording gets a note in the reply; the fact is still saved.
-  The hand-over check never refuses.
+  The start-here check never refuses.
 - **Nothing checks that a claim has one home** (memory, or the project's own docs and notes).
 
 ## Sorting a fact
@@ -148,14 +148,14 @@ Code: `memory_layer/still_true.py`.
   written.
 - Lessons are exempt: they are rules, not states.
 
-## The hand-over
+## The start-here note
 
-A project's hand-over (`<project>/start-here.md`) is what a new session there reads first. So status prose
+A project's start-here note (`<project>/start-here.md`) is what a new session there reads first. So status prose
 in it goes stale the day after.
 
 ### The shape
 
-A hand-over holds:
+A start-here note holds:
 
 - what the project is;
 - **Open**, one line each: what, waiting on whom (the user, the assistant, a date), how to check;
@@ -167,14 +167,14 @@ What stays out of it:
 
 - How things stand lives in the thing itself: git log, the live site, the logs.
 - A finished item is deleted and gets a line in the project's `history.md`.
-- Open items stay in the hand-over, not in memory threads.
+- Open items stay in the start-here note, not in memory threads.
 
 ### The check
 
-When `notes_edit` saves a `start-here.md`, its reply says so, with the shape (`notes.HANDOVER_HINT`), if
+When `notes_edit` saves a `start-here.md`, its reply says so, with the shape (`notes.START_HERE_HINT`), if
 the file:
 
-- is over 80 lines (`HANDOVER_MAX_LINES`);
+- is over 80 lines (`START_HERE_MAX_LINES`);
 - has more than 3 status words (`STATUS_WORDS`: LIVE, pushed, shipped, deployed, merged, committed).
 
 It never refuses.
@@ -184,7 +184,7 @@ Also:
 - `notes_read` puts the check-first line above every `start-here.md`.
 - The `memory-wrap-up` and `notes-lint` skills describe the same shape.
 
-More: [wake-and-rules.md](wake-and-rules.md). Code: `notes.handover_problems`.
+More: [wake-and-rules.md](wake-and-rules.md). Code: `notes.start_here_problems`.
 
 ## Where to look
 
@@ -193,5 +193,5 @@ More: [wake-and-rules.md](wake-and-rules.md). Code: `notes.handover_problems`.
 | Sorting and the snapshot note | `memory_layer/memory.py`: `sort_fact`, `log_replacement`, `_replacement_undo`, `snapshot_worded`, `SNAPSHOT_WORDING`, `SNAPSHOT_NOTE`, `USER_DECISIONS_RULE` |
 | The still-true pass | `memory_layer/still_true.py`; its place in the night: `night.py` |
 | The `replaced` log, the snapshot note | `memory_layer/server.py`: `_store` (the `replaced` log), `remember` and `wrap_up` (the snapshot note) |
-| The hand-over check | `memory_layer/notes.py`: `handover_problems`, `HANDOVER_HINT` |
+| The start-here check | `memory_layer/notes.py`: `start_here_problems`, `START_HERE_HINT` |
 | Tests | `scripts/sorting_test.py`, `still_true_test.py`, `night_test.py` (the night's order) |

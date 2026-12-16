@@ -1,7 +1,7 @@
 """Each project's files folder: <data root>/personal/files/<project>/.
 
 A project's git-ignored `notes` link points here. It holds what isn't a note: screenshots, mockups, fixtures,
-scratch files. Notes themselves (hand-overs, ideas, history, the wiki, how-we-work) live only in the store and
+scratch files. Notes themselves (start-here notes, ideas, history, the wiki, how-we-work) live only in the store and
 are read and changed with notes_read and notes_edit; nothing writes them out as files any more.
 
 A Markdown file left here by habit is never lost: adopt() takes it in as the note at the same path (a new

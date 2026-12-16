@@ -196,27 +196,27 @@ def bad_pace(body: str) -> str | None:
     return p if p and p not in PACE_DAYS else None
 
 
-# A hand-over holds what stays true and a short Open list; status lives in the thing itself (docs/sorting.md,
-# "The hand-over"; measured: 6 of 13 hand-overs were over 80 lines, mostly finished work told in status words).
-HANDOVER_MAX_LINES = 80
+# A start-here note holds what stays true and a short Open list; status lives in the thing itself (docs/sorting.md,
+# "The start-here note"; measured: 6 of 13 were over 80 lines, mostly finished work told in status words).
+START_HERE_MAX_LINES = 80
 STATUS_WORDS = re.compile(r"\b(LIVE|[Pp]ushed|[Ss]hipped|[Dd]eployed|[Mm]erged|[Cc]ommitted)\b")
 STATUS_WORDS_ALLOWED = 3  # a gotcha may say "never pushed"; more than this is a status log
 
 
-def handover_problems(path: str, body: str) -> list[str]:
+def start_here_problems(path: str, body: str) -> list[str]:
     """What a `start-here.md` has that belongs elsewhere: said back by notes_edit, never refused."""
     if not path.endswith("/start-here.md"):
         return []
     out, lines = [], body.count("\n") + 1
-    if lines > HANDOVER_MAX_LINES:
-        out.append(f"it is {lines} lines, over {HANDOVER_MAX_LINES}")
+    if lines > START_HERE_MAX_LINES:
+        out.append(f"it is {lines} lines, over {START_HERE_MAX_LINES}")
     status = [m.group(0) for m in STATUS_WORDS.finditer(body)]
     if len(status) > STATUS_WORDS_ALLOWED:
         out.append(f"it has {len(status)} status words ({', '.join(sorted(set(status)))})")
     return out
 
 
-HANDOVER_HINT = ("A hand-over keeps what stays true (what the project is, how to run it, gotchas, what's settled) "
+START_HERE_HINT = ("A start-here note keeps what stays true (what the project is, how to run it, gotchas, what's settled) "
                  "and a short Open list (one line each: what, waiting on whom, how to check). Finished work goes "
                  "to history.md; how things stand lives in the thing itself (git log, the live site, the logs).")
 
@@ -450,7 +450,7 @@ def edit(con, path: str, old: str, new: str, *, rev, replace_all=False, who=None
 
 def rewrite(con, path: str, body: str, *, rev, who=None, model=None, session_id=None, reason="", at=None,
             embed_many=None):
-    """Replace the whole body (a hand-over rewritten, say)."""
+    """Replace the whole body (a start-here note rewritten, say)."""
     r = _live(con, path)
     _require_rev(r, rev)
     if body == r["body"]:

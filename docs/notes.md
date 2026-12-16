@@ -14,7 +14,7 @@ More: how notes are stored, their kinds and revisions, [one-store.md](one-store.
 | Path | What it holds | What reads it |
 |---|---|---|
 | `how-we-work.md` | The rules every session gets. A new install starts with a short one (`templates/how-we-work.md`). | Every wake ([wake-and-rules.md](wake-and-rules.md)). |
-| `<project>/start-here.md` | The project's hand-over: what it is, how to run it, gotchas, what's settled, and a short Open list. | The wake note's last line points at it; the wrap-up skill keeps it current; `notes_edit` says when it grows past 80 lines or reads as a status log. |
+| `<project>/start-here.md` | The project's start-here note: what it is, how to run it, gotchas, what's settled, and a short Open list. | The wake note's last line points at it; the wrap-up skill keeps it current; `notes_edit` says when it grows past 80 lines or reads as a status log. |
 | `<project>/history.md` | What got done, a line or two per piece of work. | The wrap-up skill adds to it. |
 | `<project>/ideas.md` | Ideas, discussion, decisions not yet taken. | Search. |
 | `wiki/<Page>.md` | Research worth keeping across projects. | Search; a page past its `pace` says to check for newer data. |
@@ -43,7 +43,7 @@ Any other path works; it is a plain note.
 
 Code: `notes.kind_for`.
 
-## The hand-over
+## The start-here note
 
 `start-here.md` is the one note a project should have. It holds what stays true, and what is open:
 
@@ -53,12 +53,16 @@ Code: `notes.kind_for`.
 What stays out of it:
 
 - Finished work goes to `history.md`.
-- How things stand lives in the thing itself (the code, `git log`, the logs). So the hand-over doesn't
+- How things stand lives in the thing itself (the code, `git log`, the logs). So the start-here note doesn't
   repeat it and can't go stale on it.
 
-Every read of a hand-over comes with a line saying it is a snapshot.
+Every read of a start-here note comes with a line saying it is a snapshot.
 
-More: [sorting.md](sorting.md), "The hand-over".
+It changes at wrap-up (the `memory-wrap-up` skill), not mid-session: results go to `history.md` as they
+come. It is not the wake note's hand-over, the short message one session leaves the next
+([wake-and-rules.md](wake-and-rules.md), "The hand-over").
+
+More: [sorting.md](sorting.md), "The start-here note".
 
 ## Front matter
 
@@ -73,7 +77,7 @@ write. The rest is kept as written.
 | `sources` | On a research page: links to the sources it rests on, `"[[sources/name]]"`. |
 | `for` | On a source: the research page it was read for, `"[[Page]]"`. |
 
-The notes-lint skill also reads a hand-over's `status`: it checks projects marked `active`.
+The notes-lint skill also reads a start-here note's `status`: it checks projects marked `active`.
 
 ## Files that aren't notes
 
@@ -88,6 +92,6 @@ Code: `note_files.adopt`.
 
 | Where | What is there |
 |---|---|
-| `memory_layer/notes.py` | `kind_for`, `handover_problems`, the front matter readers |
+| `memory_layer/notes.py` | `kind_for`, `start_here_problems`, the front matter readers |
 | `skills/memory-wrap-up/`, `skills/memory-keep/`, `skills/notes-lint/` | What each does with these notes |
 | `templates/how-we-work.md` | The starter rules; `scripts/install.sh` puts it in a new data root |

@@ -14,7 +14,7 @@ new part read as its own stretch; a later wrap-up covers everything since the la
 
 ## 1. Close the project first (in a project folder)
 
-1. Bring the hand-over up to date with what this session did, with `notes_edit`: in the project's
+1. Bring the start-here note up to date with what this session did, with `notes_edit`: in the project's
    `start-here.md`, its Open list (delete what's done, add what's new, one line each: what, waiting on
    whom, how to check; bump `updated`), and one or two lines in its `history.md` for what got done.
    Without notes for the project, its roadmap or status section.

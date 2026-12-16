@@ -77,7 +77,7 @@ The wake note has these parts, in this order:
 | 4 | Last night's run, in the home project only | One line, for 36 hours after the run finished, with what was applied since the night before ([changes.md](changes.md)). |
 | 5 | Due soon, from any project | Open threads dated from 7 days before today to 7 days after, soonest first, at most 3, quiet ones included. |
 | 6 | This project's open threads | Undated, at most 5. A dated one waits for its week. |
-| 7 | One closing line | How to ask for the rest: another project's hand-over (`notes_read` `<project>/start-here.md`), recent sessions (`moments`), every thread (`threads`), anything else (`recall`). |
+| 7 | One closing line | How to ask for the rest: another project's start-here note (`notes_read` `<project>/start-here.md`), recent sessions (`moments`), every thread (`threads`), anything else (`recall`). |
 
 About the check-first line:
 
@@ -137,10 +137,11 @@ Code: `memory.handover_items`.
 
 Code: `memory.find_handover`, `claim_handover`, the `wake_claims` table.
 
-### The project's own hand-over note
+### Not the start-here note
 
-A project's own hand-over note, `<project>/start-here.md`, is separate. A session reads it with
-`notes_read` ([sorting.md](sorting.md), "The hand-over").
+A project's start-here note, `<project>/start-here.md`, is a different thing: a note that stays, which a
+session reads with `notes_read` ([sorting.md](sorting.md), "The start-here note"). The hand-over is only
+this short message, shown once.
 
 ## The size cap
 

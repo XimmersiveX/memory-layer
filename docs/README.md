@@ -40,7 +40,7 @@ The code is the truth. A doc that disagrees with it is a bug.
 | [settings.md](settings.md) | `settings.toml`: every key, the loader, the `settings` tool, feedback mode. |
 | [spaces-split.md](spaces-split.md) | The data root: three spaces, one store each, and backups. |
 | [one-store.md](one-store.md) | Notes in the store: kinds, revisions, the fields every item carries. |
-| [notes.md](notes.md) | The notes layout: which note goes where (the rules, a project's hand-over, history, the wiki) and what reads it. |
+| [notes.md](notes.md) | The notes layout: which note goes where (the rules, a project's start-here note, history, the wiki) and what reads it. |
 | [dashboard.md](dashboard.md) | The dashboard at `/ui`: a look at the memory in a browser. |
 
 The repo's own rules for working on the code are in [`AGENTS.md`](../AGENTS.md).

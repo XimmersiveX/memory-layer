@@ -73,7 +73,7 @@ T0 = "2026-12-01T10:00:00"
 
 # 1. revisions
 body = "# My Project\n\n## Pick up here\n\nShip the visit log.\n\n## Gotchas\n\nThe tablet sleeps.\n"
-n = notes.create(con, "my-project/start-here.md", body, who="claude", reason="first hand-over", at=T0)
+n = notes.create(con, "my-project/start-here.md", body, who="claude", reason="first start-here note", at=T0)
 check("create: rev 1, title from the heading, project from the folder",
       n["rev"] == 1 and n["title"] == "My Project" and n["project"] == "my-project")
 check("...refused on a live path", refused(lambda: notes.create(con, "my-project/start-here.md", "x"), "already exists"))
@@ -219,7 +219,7 @@ check("a source lives in library/, its revisions and sections with it",
       in_space("library", ws["path"]) and not in_space("personal", ws["path"]) and ws["space"] == "library"
       and con.execute("SELECT count(*) FROM library.note_revisions WHERE note_id=?", (ws["id"],)).fetchone()[0] == 1
       and con.execute("SELECT count(*) FROM library.note_chunks WHERE note_id=?", (ws["id"],)).fetchone()[0] > 0)
-check("...a hand-over, research and a rule in personal/",
+check("...a start-here note, research and a rule in personal/",
       all(in_space("personal", p) for p in ("server/start-here.md", "wiki/METR.md", "how-we-work.md"))
       and con.execute("SELECT count(*) FROM library.notes WHERE kind != 'source'").fetchone()[0] == 0)
 check("the memory's store holds no note tables", con.execute(
@@ -296,7 +296,7 @@ hits = notes.search(con, "how does hermes keep its memory", count_uses=False)
 check("names inside the query: an alias found as a whole word comes first, marked exact",
       hits[0]["note"]["path"] == "wiki/Hermes Agent.md" and hits[0]["exact"])
 check("...but not inside another word", not any(h["exact"] for h in notes.search(con, "Hermesian ideas", count_uses=False)))
-check("...nor a short name, or a hand-over's title", not any(h["exact"] for h in notes.search(
+check("...nor a short name, or a start-here note's title", not any(h["exact"] for h in notes.search(
       con, "the server start here notes", count_uses=False)))
 check("default spaces: personal, not the library", notes.default_spaces() == ["personal"])
 rh = notes.for_recall(con, "Hermes README", count_uses=False, at=T0)

@@ -5,7 +5,7 @@
      behind it (nothing deleted); a second undo is refused.
   2. A retire (by=): the old fact goes cold behind a fact already live; undo puts it back, the other untouched.
   3. Refused, with nothing changed or logged: both text and by, neither, a fact already replaced, by itself.
-  4. The hand-over check (notes.handover_problems, step 3): flags a start-here over 80 lines or with more
+  4. The start-here check (notes.start_here_problems, step 3): flags a start-here over 80 lines or with more
      than 3 status words; says nothing for a short one or for any other note.
 Uses a throwaway data folder (memory-layer-tests/sorting-test). Needs Ollama (embedding model only).
 Run: python scripts/sorting_test.py
@@ -91,12 +91,12 @@ def main() -> int:
     check("refused: nothing logged, the fact still live",
           con.execute("SELECT count(*) FROM changes").fetchone()[0] == n_changes and live(con, stale))
 
-    hp = notes.handover_problems
+    hp = notes.start_here_problems
     short, long_ = "# x\n\n## Open\n\n- never pushed\n", "\n".join(["- a line"] * 81)
     status = "Deployed 12-01. Pushed. Merged. Shipped LIVE.\n"
-    check("hand-over check: quiet for a short one and for other notes",
+    check("start-here check: quiet for a short one and for other notes",
           hp("p/start-here.md", short) == [] and hp("p/history.md", long_ + status) == [])
-    check("hand-over check: flags length and status words",
+    check("start-here check: flags length and status words",
           len(hp("p/start-here.md", long_)) == 1 and "81 lines" in hp("p/start-here.md", long_)[0]
           and len(hp("p/start-here.md", status)) == 1 and "5 status words" in hp("p/start-here.md", status)[0])
 

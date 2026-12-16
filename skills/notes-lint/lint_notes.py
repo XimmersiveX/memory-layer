@@ -119,7 +119,7 @@ def main() -> int:
     projects = {rel.split("/")[0] for rel in notes if "/" in rel} - {"wiki"}
     for d in sorted(projects):
         if f"{d}/start-here.md" not in notes:
-            findings.append(("no start-here", d + "/", "a project folder without a hand-over"))
+            findings.append(("no start-here", d + "/", "a project folder without a start-here note"))
 
     if not findings:
         print("Notes: no mechanical findings.")

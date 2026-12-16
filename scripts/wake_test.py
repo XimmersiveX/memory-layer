@@ -73,10 +73,10 @@ from memory_layer import notes, server  # noqa: E402
 notes.create(con, "garden/start-here.md", "# Garden\n\nBeds built.\n", reason="test")
 notes.create(con, "garden/ideas.md", "# Ideas\n\nA pond.\n", reason="test")
 con.commit()
-handover, idea = (asyncio.run(server.notes_read(p)) for p in ("garden/start-here.md", "garden/ideas.md"))
-check("notes_read: a hand-over carries the check-first line, other notes don't",
-      memory.CHECK_FIRST in handover and "Beds built." in handover and memory.CHECK_FIRST not in idea,
-      handover[:300] + " | " + idea[:200])
+start_here, idea = (asyncio.run(server.notes_read(p)) for p in ("garden/start-here.md", "garden/ideas.md"))
+check("notes_read: a start-here note carries the check-first line, other notes don't",
+      memory.CHECK_FIRST in start_here and "Beds built." in start_here and memory.CHECK_FIRST not in idea,
+      start_here[:300] + " | " + idea[:200])
 second = wake(con, "/home/x/dev/garden", "s-second")
 check("a second session in the folder: no hand-over", "What I left" not in second, second[:400])
 again = wake(con, "/home/x/dev/garden", "s-new")

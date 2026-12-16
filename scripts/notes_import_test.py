@@ -80,7 +80,7 @@ commit("Start proj", "2026-11-20T10:00:00-07:00")
 write("proj/start-here.md", "# Proj\n\nSecond.\n")
 commit("Proj: second", "2026-11-21T10:00:00-07:00")
 git("mv", "proj/start-here.md", "proj/handover.md")
-commit("Rename the hand-over", "2026-11-22T10:00:00-07:00")
+commit("Rename the start-here note", "2026-11-22T10:00:00-07:00")
 (REPO / "proj/gone.md").unlink()
 commit("Drop gone.md", "2026-11-23T10:00:00-07:00")
 write("wiki/sources/Paper 2026-11-24.md", "# Paper\n\nQuoted text.\n")
@@ -96,7 +96,7 @@ check("every Markdown note found, the png left out",
                        "wiki/sources/Paper 2026-11-24.md"], str(sorted(revs)))
 h = revs["proj/handover.md"]
 check("the renamed note keeps its history under its new path: add, edit, rename, uncommitted",
-      [v["reason"] for v in h] == ["Start proj", "Proj: second", "Rename the hand-over (renamed from proj/start-here.md)",
+      [v["reason"] for v in h] == ["Start proj", "Proj: second", "Rename the start-here note (renamed from proj/start-here.md)",
                                    "uncommitted change in the notes home"], str([v["reason"] for v in h]))
 check("...each revision has the text of its commit", [v["body"] for v in h[:2]] == ["# Proj\n\nFirst.\n",
                                                                                     "# Proj\n\nSecond.\n"])

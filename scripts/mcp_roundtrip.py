@@ -139,7 +139,7 @@ async def main() -> int:
             # Notes in the store (ADR-001): create, read, edit with the rev read, a stale rev refused,
             # history and restore, find, and recall showing the note.
             note_path = "garden/start-here.md"
-            r = await session.call_tool("notes_edit", {"path": note_path, "reason": "first hand-over",
+            r = await session.call_tool("notes_edit", {"path": note_path, "reason": "first start-here note",
                                                        "body": "# Garden\n\n## Pick up here\n\nOrder the raised-bed lumber.\n"})
             note_made = text_of(r)
             r = await session.call_tool("notes_read", {"path": note_path})

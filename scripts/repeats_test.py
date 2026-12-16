@@ -124,8 +124,8 @@ check("nothing waits in a queue", memory.count_open_reviews(con) == 0)
 again = repeats.run(con, since, ask=ask_with(groups[:1]))
 check("a linked group isn't linked again", again.startswith("0 linked"), again)
 
-h, _ = save(con, "I restated a project's status in my own short words; the hand-over's words were right.", "s-7")
-i, _ = save(con, "I called a feature unbuilt from a shortened reading of the hand-over.", "s-8")
+h, _ = save(con, "I restated a project's status in my own short words; the start-here note's words were right.", "s-7")
+i, _ = save(con, "I called a feature unbuilt from a shortened reading of the start-here note.", "s-8")
 grp = [{"lessons": [short(h), short(i)], "mistake": "restating status in my own words"}]
 repeats.run(con, since, ask=ask_with(grp))
 cid = con.execute("SELECT c.id FROM changes c JOIN review r ON r.id = c.review_id WHERE r.kind='repeat' "

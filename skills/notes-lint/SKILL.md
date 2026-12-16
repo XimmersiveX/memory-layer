@@ -1,11 +1,11 @@
 ---
 name: notes-lint
-description: Health check of the notes in memory-layer's store, Karpathy's "lint" step. Use when the user asks to lint, health-check or tidy the notes, the wiki or the project hand-overs, or asks what in the notes is stale, broken or contradictory. Reports findings and proposes fixes; edits only what the user approves.
+description: Health check of the notes in memory-layer's store, Karpathy's "lint" step. Use when the user asks to lint, health-check or tidy the notes, the wiki or the projects' start-here notes, or asks what in the notes is stale, broken or contradictory. Reports findings and proposes fixes; edits only what the user approves.
 ---
 
 # Notes lint
 
-The notes drift the way instructions do: hand-overs fall behind the code, decisions stay buried
+The notes drift the way instructions do: start-here notes fall behind the code, decisions stay buried
 in `ideas.md`, wiki pages go stale, links break. This finds that, in two passes, and changes nothing
 until the user says which fixes to make. It is separate from the night run, which looks after the memory
 store's facts and moments.
@@ -28,13 +28,13 @@ Read, don't skim (`notes_read`). For each project with `status: active` (from th
 `start-here.md` properties):
 
 - **start-here vs reality.** Find the repo (the folder whose `notes` link points at `personal/files/<project>`: often
-  under a projects folder such as `~/Work/<repo>` or `C:\dev\<project>`). Compare `git log --since=<updated>` with the hand-over: work done but
+  under a projects folder such as `~/Work/<repo>` or `C:\dev\<project>`). Compare `git log --since=<updated>` with the start-here note: work done but
   not recorded, Open items already done, status prose that belongs in `history.md` or in the thing
-  itself (`notes.handover_problems` flags size and status words).
+  itself (`notes.start_here_problems` flags size and status words).
 - **start-here vs AGENTS.md.** Anything that contradicts how the repo says to work.
 - **ideas.md.** Decisions sitting in the discussion that should have moved to `AGENTS.md` or
   `start-here.md`; discussion of things long settled.
-- **history.md.** Newest first, one or two lines each, no pasted hand-overs.
+- **history.md.** Newest first, one or two lines each, no pasted start-here notes.
 
 For the wiki:
 
@@ -52,4 +52,4 @@ line, a commit, a memory), and the fix proposed. Say what wasn't checked (a repo
 offline). Keep it to what matters: a missing comma is not a finding.
 
 Then wait. Make only the fixes the user picks, each through `notes_edit`, run the script again, and add one line to the
-touched project's `history.md` if a hand-over changed.
+touched project's `history.md` if a start-here note changed.
