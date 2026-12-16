@@ -40,13 +40,13 @@ undoable. How it works: `docs/design.md` first.
 ## Layout
 
 - `memory_layer/`: `memory.py` the store; `server.py` the MCP tools, `service.py` them over HTTP (`/push`,
-  `/wake`, `/turns`, `/note`); `settings.py` the data root's `settings.toml`, `config.py` the rest;
+  `/wake`, `/start-here`, `/turns`, `/note`); `settings.py` the data root's `settings.toml`, `config.py` the rest;
   `thinker.py` the model calls; `convert.py` (client) and `turns.py` (service) each session's copy;
   `transcript.py`, `summarize.py`, `ingest.py`, `worker.py`, `stretch_facts.py` stretches into moments and
   facts; `finder.py`, `repeats.py`, `still_true.py`, `night.py` the night run; `passages.py`,
   `transcript_index.py` exact words; `notes.py`, `notes_import.py`, `note_files.py` notes and files; `dashboard.py`,
   `dashboard_http.py`, `dashboard_ui/` the read-only dashboard at `/ui`. Hooks: `wake_client.py`,
-  `push_client.py`, `tool_call_hook.py`, `archive_transcript.py`.
+  `start_here_client.py`, `push_client.py`, `tool_call_hook.py`, `archive_transcript.py`.
 - The repo is the Claude Code plugin: `.claude-plugin/`, `hooks/`, `skills/` (`docs/plugin.md`,
   `scripts/install_plugin.sh`).
 - `scripts/`: `install.sh` the installer (`--check` the health check), tests, `run_tests.py`, `night/`

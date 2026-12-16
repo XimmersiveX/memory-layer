@@ -11,6 +11,8 @@
      week (overdue too, quiet ones too); the night line only in memory-layer; due dates read from the text.
   8. The rules (how-we-work.md) come first, the whole stays under WAKE_MAX_CHARS (compact, then cut), the rules
      are saved as the last good copy, and the client sends that copy alone when the store can't be opened.
+  9. The second hook: the folder's start-here note in full (any case), counted as a use and logged; nothing for
+     a folder without one; cut at a line when too long; the client sends it with the service down.
 Uses a throwaway data folder (data/wake-test). Needs Ollama (embeddings); no Claude calls.
 Run: ~/.local/share/memory-layer/venv/bin/python scripts/wake_test.py
 """
@@ -192,6 +194,32 @@ check("too long: the compact note", how == "compact" and fitted.endswith("short 
 fitted, how = wake_hook.fit("rule one", lambda compact: "line\n" * WAKE_MAX_CHARS)
 check("still too long: cut at a line, under the cap, rules kept", how == "cut" and len(fitted) <= WAKE_MAX_CHARS
       and "rule one" in fitted and fitted.endswith("have the rest.\n"), f"{how} {len(fitted)}")
+
+# 9. The start-here note, the second SessionStart hook.
+con = memory.connect()
+sh = notes.create(con, "Shop/start-here.md", "# Shop\n\n## Open\n\n- Sand the shelves.\n", reason="test")
+con.close()
+got = json.loads(wake_hook.start_here({"session_id": "s-sh", "cwd": "/home/x/dev/shop"}))
+text = got["hookSpecificOutput"]["additionalContext"]
+check("start-here: the folder's note in full, any case, with the check-first line",
+      "Sand the shelves." in text and "`Shop/start-here.md`" in text and memory.CHECK_FIRST in text, text[:400])
+con = memory.connect()
+check("...counted as a use", con.execute("SELECT count(*) FROM note_uses WHERE how='wake'").fetchone()[0] == 1)
+con.close()
+log = [json.loads(line) for line in (TEST_DATA / "system" / "wakes.jsonl").read_text().splitlines()]
+check("...logged as the start-here part", log[-1]["part"] == "start-here" and log[-1]["chars"] == len(text), str(log[-1]))
+check("...nothing for a folder without one", wake_hook.start_here({"cwd": "/home/x/dev/yard"}) == ""
+      and wake_hook.start_here({}) == "")
+con = memory.connect()
+notes.create(con, "big/start-here.md", "# Big\n\n" + "a line of the note\n" * WAKE_MAX_CHARS, reason="test")
+con.close()
+text = json.loads(wake_hook.start_here({"cwd": "/srv/big"}))["hookSpecificOutput"]["additionalContext"]
+check("...a long one cut at a line, under the cap", len(text) <= WAKE_MAX_CHARS
+      and text.endswith(wake_hook.START_HERE_TAIL), f"{len(text)} {text[-80:]!r}")
+r = subprocess.run([sys.executable, "-I", str(ROOT / "memory_layer" / "start_here_client.py")],
+                   input=json.dumps({"session_id": "s-sh2", "cwd": "/home/x/dev/shop"}), capture_output=True,
+                   text=True, env={**os.environ}, timeout=60)
+check("...the client, service down: builds it here", "Sand the shelves." in r.stdout, r.stdout[:300] + r.stderr[-300:])
 
 broken = TEST_DATA.parent / "wake-test-broken"
 shutil.rmtree(broken, ignore_errors=True)

@@ -107,6 +107,7 @@ Day to day: [docs/daily-use.md](docs/daily-use.md).
 ```
  a session in the client (Claude Code with the plugin)
    │  session start      hook ── POST /wake ──▶ the rules and the wake note
+   │                     hook ── POST /start-here ▶ the project's start-here note
    │  each message       hook ── POST /push ──▶ up to 3 matching memories
    │  tool calls         MCP ─── /mcp ────────▶ recall, remember, moments, wrap_up, notes, ...
    │  after each reply   hook ── POST /turns ─▶ one converted copy of the session, secrets redacted

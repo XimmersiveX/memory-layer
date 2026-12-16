@@ -139,9 +139,26 @@ Code: `memory.find_handover`, `claim_handover`, the `wake_claims` table.
 
 ### Not the start-here note
 
-A project's start-here note, `<project>/start-here.md`, is a different thing: a note that stays, which a
-session reads with `notes_read` ([sorting.md](sorting.md), "The start-here note"). The hand-over is only
-this short message, shown once.
+A project's start-here note, `<project>/start-here.md`, is a different thing: a note that stays, sent in
+full by its own hook (below). The hand-over is only this short message, shown once.
+
+## The start-here note
+
+A second SessionStart hook sends the start-here note of the project the session opens in.
+
+- The project is the folder's last part, any case: `~/Work/Shop` gets `shop/start-here.md`.
+- `start_here_client.py` posts to the service's `/start-here`; `wake_hook.start_here` answers. With the
+  service down it reads the store itself. A machine with only the plugin then gets nothing.
+- The whole note, under a line naming its path, rev and last change, and the check-first line.
+- Its own hook because Claude Code cuts each hook's text at 10,000 characters, separately (measured: two
+  hooks of 9,208 each both arrived whole). The wake note uses most of its own room.
+- Over `WAKE_MAX_CHARS`: cut at a line, with a pointer to `notes_read`.
+- No note for the folder: nothing.
+- Counted as a use of the note (`note_uses`, how `wake`), and logged in `system/wakes.jsonl` with
+  `part: start-here`.
+
+Why: sessions had to remember to `notes_read` it. Of 129 sessions from 12-02 in folders with one, 84 read
+it in their first 6 tool calls, 33 later (some 40 to 78 calls in), 12 never.
 
 ## The size cap
 
@@ -172,8 +189,8 @@ The plugin doesn't load it. A setup without the SessionStart hook can import the
 
 | Part | Code |
 |---|---|
-| The hook, its fallbacks | `memory_layer/wake_client.py` |
-| `respond`, `fit`, `_rules` | `memory_layer/wake_hook.py` |
+| The hooks, their fallbacks | `memory_layer/wake_client.py`, `start_here_client.py` |
+| `respond`, `fit`, `_rules`, `start_here` | `memory_layer/wake_hook.py` |
 | The note | `memory_layer/memory.py`: `session_wake_text`, `last_moment_in`, `handover_items`, `find_handover`, `claim_handover`, `due_threads`, `due_from_text`, `night_line`, `CHECK_FIRST` |
 | The `WAKE_*` constants | `memory_layer/config.py` |
 

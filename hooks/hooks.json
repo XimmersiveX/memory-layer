@@ -1,6 +1,7 @@
 {
   "hooks": {
-    "SessionStart": [{"hooks": [{"type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/run\" wake_client", "timeout": 10}]}],
+    "SessionStart": [{"hooks": [{"type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/run\" wake_client", "timeout": 10}]},
+                     {"hooks": [{"type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/run\" start_here_client", "timeout": 10}]}],
     "UserPromptSubmit": [{"hooks": [{"type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/run\" push_client", "timeout": 10}]}],
     "PreToolUse": [{"matcher": "mcp__(plugin_memory-layer_memory|.*memory-layer)__(wrap_up|remember|recall)",
                     "hooks": [{"type": "command", "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/run\" tool_call_hook", "timeout": 10}]}],

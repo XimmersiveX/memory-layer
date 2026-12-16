@@ -20,6 +20,7 @@ python -m memory_layer.service
 | `/mcp` | the MCP tools: `recall`, `moments`, `passages`, `remember`, `wrap_up`, `threads`, `review`, `settings`, `notes_read`, `notes_edit`, `notes_history` (`server.py`) |
 | `POST /push` | the push for one message ([search-and-push.md](search-and-push.md)) |
 | `POST /wake` | the rules and the wake note for a starting session ([wake-and-rules.md](wake-and-rules.md)) |
+| `POST /start-here` | the start-here note of the folder's project for a starting session (same doc) |
 | `POST /turns`, `/turns/status` | a session's new lines; which sessions the service is behind on (below, "Transcripts") |
 | `POST /note` | a note saying which session is about to make a memory call (below) |
 | `GET /health` | "ok" |
@@ -81,6 +82,7 @@ thin client of the service.
 | Event | Script | Does |
 |---|---|---|
 | SessionStart | `wake_client.py` | gets the rules and the wake note from `/wake`; starts the transcript catch-up in the background |
+| SessionStart | `start_here_client.py` | gets the project's start-here note from `/start-here` |
 | UserPromptSubmit | `push_client.py` | sends the message to `/push`; does the push itself if the service never took it |
 | PreToolUse (`wrap_up`, `remember`, `recall`) | `tool_call_hook.py` | leaves a note saying which session makes the call |
 | Stop, SessionEnd | `archive_transcript.py` | sends the session's new lines to `/turns` |
@@ -361,7 +363,7 @@ plugin's settings.
 | The hook, cursors, catch-up | `memory_layer/archive_transcript.py` |
 | Reading a copy, hook notes, the transcript lookup | `memory_layer/transcript.py` |
 | Passages | `memory_layer/passages.py` |
-| The other hooks | `memory_layer/wake_client.py`, `push_client.py`, `tool_call_hook.py`; `hooks/hooks.json`, `hooks/run` |
+| The other hooks | `memory_layer/wake_client.py`, `start_here_client.py`, `push_client.py`, `tool_call_hook.py`; `hooks/hooks.json`, `hooks/run` |
 | The units | `scripts/night/` |
 
 Tests: `scripts/service_test.py`, `turns_test.py`, `transcript_test.py`, `session_test.py`.

@@ -134,6 +134,10 @@ try:
     status, body = http("/wake", json.dumps({"session_id": "s-w", "cwd": "/home/x/garden"}).encode(), token=token)
     check("/wake: a SessionStart answer with the note", status == 200 and json.loads(body)["hookSpecificOutput"]
           ["hookEventName"] == "SessionStart" and "Memory wake note" in body, body[:300])
+    check("/start-here without the token: 401", http("/start-here", b"{}")[0] == 401)
+    status, body = http("/start-here", json.dumps({"session_id": "s-w", "cwd": "/home/x/garden"}).encode(), token=token)
+    check("/start-here: empty for a folder whose project has no start-here note", status == 200 and body == "",
+          f"{status} {body[:200]}")
 
     tools, recalled, instructions, notes = asyncio.run(over_mcp(token))
     check("MCP over HTTP: the same eleven tools", tools == ["moments", "notes_edit", "notes_history",

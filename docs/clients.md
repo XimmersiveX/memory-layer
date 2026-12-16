@@ -18,7 +18,7 @@ This doc draws the line as the code has it:
 | Part | General | Specific to Claude Code |
 |---|---|---|
 | The store | all of it (`memory.py`, `notes.py`, `data_root.py`) | the value `claude` in a fact's `who`; a moment's `source` is `code` or `chat` |
-| The service's HTTP API | `/mcp`, `/turns`, `/turns/status`, `/note`, `/health`, `/ui` | `/push` and `/wake` take a Claude Code hook's input and answer in its output shape |
+| The service's HTTP API | `/mcp`, `/turns`, `/turns/status`, `/note`, `/health`, `/ui` | `/push`, `/wake` and `/start-here` take a Claude Code hook's input and answer in its output shape |
 | The MCP tools | all eleven, over HTTP or stdio | one request field, `claudecode/toolUseId`; wording in the descriptions |
 | The session copy | the record format, the resend protocol (`turns.py`) | the converter that produces it (`convert.py`'s `Converter`) |
 | Capture | the worker, ingest, stretches (`worker.py`, `ingest.py`, `transcript.from_records`) | the hooks that send the turns; the lookups in `~/.claude/projects` |
@@ -233,11 +233,13 @@ Settings: `thinker.claude_model`, `thinker.still_true_model`.
 
 These are the seams a second client would meet, in general code.
 
-### `/push` and `/wake` speak hook JSON
+### `/push`, `/wake` and `/start-here` speak hook JSON
 
 - The body is the hook's stdin as Claude Code sent it.
 - `/push` uses `prompt`, `session_id`, `cwd`, `transcript_path`.
 - `/wake` uses `cwd`, `session_id`, `source`.
+- `/start-here` uses `cwd` (and logs `session_id`, `source`); its reply is empty when the folder's project has
+  no start-here note.
 - The reply is what the hook prints: text wrapped in `hookSpecificOutput.additionalContext`.
 
 ### The push reads one thing from the client's disk
@@ -360,5 +362,5 @@ The finder relies on a resumed session copying its earlier messages with the sam
 | Part | Code |
 |---|---|
 | General | `memory_layer/service.py` (the routes), `server.py` (the tools), `turns.py` (the copy and its protocol), `transcript.py` (`from_records`, `take_hook_note`), `ingest.py`, `summarize.py`, `thinker.py` (`ask`), `night.py` |
-| Claude Code | `.claude-plugin/`, `hooks/`, `skills/`, `scripts/install_plugin.sh`; `memory_layer/convert.py` (`Converter`), `wake_client.py`, `push_client.py`, `tool_call_hook.py`, `archive_transcript.py`; `thinker._ask_claude`; `transcript.find_tool_call`; `config.CLAUDE_PROJECTS` |
+| Claude Code | `.claude-plugin/`, `hooks/`, `skills/`, `scripts/install_plugin.sh`; `memory_layer/convert.py` (`Converter`), `wake_client.py`, `start_here_client.py`, `push_client.py`, `tool_call_hook.py`, `archive_transcript.py`; `thinker._ask_claude`; `transcript.find_tool_call`; `config.CLAUDE_PROJECTS` |
 | The seams | `server._tool_use_id`, `push_hook.respond` and `claude_transcript`, `wake_hook.respond`, `ingest.writer_for`, `summarize.belongs_rule`, `memory.WHO` |

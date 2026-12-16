@@ -31,6 +31,7 @@ Five hook registrations:
 | Event | Script | Does |
 |---|---|---|
 | SessionStart | `wake_client.py` | prints the rules and the wake note from `/wake`; starts the transcript catch-up |
+| SessionStart | `start_here_client.py` | prints the project's start-here note from `/start-here` (nothing without the service) |
 | UserPromptSubmit | `push_client.py` | sends the message to `/push`, prints what comes back |
 | PreToolUse, matched to memory-layer's `wrap_up`, `remember`, `recall` | `tool_call_hook.py` | leaves a note saying which session makes the call |
 | Stop, SessionEnd | `archive_transcript.py` | sends the session's new lines to `/turns` |
@@ -196,7 +197,7 @@ that has no data root.
 | Part | Where |
 |---|---|
 | The plugin's files | `.claude-plugin/plugin.json`, `.claude-plugin/marketplace.json`, `hooks/hooks.json`, `hooks/run`, `skills/` |
-| The hooks | `memory_layer/wake_client.py`, `push_client.py` (`plugin_setting`, `service_url`, `service_token`, `ask_service`), `tool_call_hook.py`, `archive_transcript.py` |
+| The hooks | `memory_layer/wake_client.py`, `start_here_client.py`, `push_client.py` (`plugin_setting`, `service_url`, `service_token`, `ask_service`), `tool_call_hook.py`, `archive_transcript.py` |
 | The data root checks | `memory_layer/data_root.py`: `missing()` (a machine with only the plugin), `off()` |
 | The installer | `scripts/install_plugin.sh` |
 | Tests | `scripts/service_test.py` (part 6), `scripts/skills_test.py` |

@@ -41,7 +41,7 @@ new part read as its own stretch; a later wrap-up covers everything since the la
 - **next_session:** 1 to 3 sentences for the next session to read first: where things stand, what to
   pick up, a question worth starting with. Not a summary. It reaches only the next session opened in
   this project's folder, so leave out what the project's `start-here.md` already says (that
-  session reads it too); say what only this session knows.
+  session starts with it, in its own hook); say what only this session knows.
 - **facts:** 0 to 6 lasting facts. Skip anything already in memory, anything only useful in this
   conversation, and project details that belong in the project's docs. Add a date when one is
   time-bound. `status` only `decided` or `done` if it really was; `replaces` only when the user clearly

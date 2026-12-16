@@ -3,12 +3,14 @@ folder it opens in (memory.session_wake_text), under WAKE_MAX_CHARS (docs/wake-a
 service's /wake, or here by wake_client.py. A hand-over goes only to the first session opened in its folder,
 which claims it (memory.find_handover, claim_handover). The rules are kept in system/rules.md for when the store
 can't be read. Each delivery is one line in system/wakes.jsonl.
+A second SessionStart hook (start_here_client.py, the service's /start-here) sends the folder's start-here note
+in full (start_here, below): Claude Code cuts each hook's text at 10,000 characters, so it gets its own room.
 """
 
 import json
 import time
 
-from memory_layer import memory, settings
+from memory_layer import memory, notes, settings
 from memory_layer.config import SYSTEM_DIR, WAKE_LOCK_WAIT_MS, WAKE_MAX_CHARS, WAKE_RULES_NOTE
 from memory_layer.wake_client import RULES_COPY, hook_json  # stdlib-only, so the client needs no store
 
@@ -21,6 +23,45 @@ HEADER = ("From memory-layer, Claude's own long-term memory, kept locally: first
 HEADER_NO_RULES = ("From memory-layer, Claude's own long-term memory, kept locally: the wake note, a snapshot of "
                    f"what memory holds about this folder. (No rules for every session yet: a note {WAKE_RULES_NOTE}, "
                    "made with `notes_edit`, comes first in every session's wake.)")
+
+START_HERE_HEAD = ("From memory-layer: this project's start-here note, `{path}` (rev {rev}, last changed {updated}), "
+                   "as it stood when this session opened. It changes at wrap-up: `notes_read` it again for the rev "
+                   "before `notes_edit`.")
+START_HERE_TAIL = "\n…cut to fit; `notes_read` has the rest.\n"
+
+
+def start_here(payload: dict, via: str = "service") -> str:
+    """The second SessionStart hook's whole answer: the start-here note of the project the session opens in
+    (`<folder name>/start-here.md`, any case), counted as a use; '' if there is none."""
+    folder = payload.get("cwd") or ""
+    name = memory.folder_name(folder)
+    if not name:
+        return ""
+    try:
+        con, writable = memory.connect(), True
+        con.execute(f"PRAGMA busy_timeout={WAKE_LOCK_WAIT_MS}")
+    except Exception:
+        con, writable = memory.connect_read_only(), False
+    try:
+        r = con.execute("SELECT * FROM notes WHERE lower(path)=? AND removed IS NULL",
+                        (f"{name.lower()}/start-here.md",)).fetchone()
+        if r is None:
+            return ""
+        if writable:
+            try:
+                notes.use(con, r["id"], "wake")
+            except Exception:  # a locked store: send the note anyway, uncounted
+                pass
+    finally:
+        con.close()
+    text = (START_HERE_HEAD.format(path=r["path"], rev=r["rev"], updated=(r["updated"] or "")[:10]) + "\n"
+            + memory.CHECK_FIRST + "\n\n" + r["body"].strip() + "\n")
+    cut = len(text) > WAKE_MAX_CHARS
+    if cut:
+        text = text[:WAKE_MAX_CHARS - len(START_HERE_TAIL)].rsplit("\n", 1)[0] + START_HERE_TAIL
+    _log(via=via, part="start-here", session_id=payload.get("session_id") or "", folder=folder,
+         source=payload.get("source", ""), note=r["path"], rev=r["rev"], chars=len(text), trimmed="cut" if cut else "")
+    return hook_json(text)
 
 
 def respond(payload: dict, via: str = "service") -> str:

@@ -56,7 +56,9 @@ What stays out of it:
 - How things stand lives in the thing itself (the code, `git log`, the logs). So the start-here note doesn't
   repeat it and can't go stale on it.
 
-Every read of a start-here note comes with a line saying it is a snapshot.
+Every session in the project starts with it: a SessionStart hook of its own sends it in full
+([wake-and-rules.md](wake-and-rules.md), "The start-here note"). Every read of it comes with a line
+saying it is a snapshot.
 
 It changes at wrap-up (the `memory-wrap-up` skill), not mid-session: results go to `history.md` as they
 come. It is not the wake note's hand-over, the short message one session leaves the next

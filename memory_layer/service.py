@@ -4,6 +4,7 @@ It serves the same MCP tools as server.py (`server.server`, the very same object
 instead of one stdio process per session, plus:
   POST /push    the push hook's work (push_hook.respond) for one message; push_client.py is the hook
   POST /wake    the wake note for a starting session (wake_hook.respond); wake_client.py is the hook
+  POST /start-here  the folder's start-here note for a starting session (wake_hook.start_here); start_here_client.py
   POST /turns   a session's new lines, converted and redacted by the client, appended to the service's copy
                 (turns.receive); /turns/status says which sessions it is behind on (the SessionStart catch-up).
                 archive_transcript.py is the hook
@@ -69,6 +70,17 @@ async def wake(request: Request) -> Response:
     except Exception:
         payload = {}
     out = await anyio.to_thread.run_sync(wake_hook.respond, payload if isinstance(payload, dict) else {})
+    return PlainTextResponse(out)
+
+
+@server.custom_route("/start-here", methods=["POST"])
+async def start_here(request: Request) -> Response:
+    """Body: the SessionStart hook's stdin JSON. Reply: what start_here_client.py prints ("" for no note)."""
+    try:
+        payload = await request.json()
+    except Exception:
+        payload = {}
+    out = await anyio.to_thread.run_sync(wake_hook.start_here, payload if isinstance(payload, dict) else {})
     return PlainTextResponse(out)
 
 

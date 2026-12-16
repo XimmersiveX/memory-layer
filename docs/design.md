@@ -218,6 +218,8 @@ Every session starts with the rules note and a wake note about its folder:
 - its threads;
 - what is due.
 
+In a project, its start-here note follows, from a hook of its own.
+
 Why: memory is in front of the assistant without a tool call.
 
 More: [wake-and-rules.md](wake-and-rules.md).
@@ -471,7 +473,8 @@ For a device with little storage, forgetting is part of how memory works. Princi
  a session in the client (Claude Code with the plugin)
     │  recall / moments / passages / remember / wrap_up / threads / notes_* / review / settings
     ├─────────────── MCP over HTTP ─────────────┐
-    ├─ SessionStart: wake_client ── /wake ──────┤   memory service (service.py, a systemd user unit)
+    ├─ SessionStart: wake_client ── /wake ──────┤
+    │                start_here_client ── /start-here   memory service (service.py, a systemd user unit)
     ├─ UserPromptSubmit: push_client ── /push ──┤      ├── memory/store.db    moments, facts, threads, uses,
     ├─ PreToolUse: tool_call_hook ── a note ────┤      │                      the change log
     └─ Stop/SessionEnd: archive_transcript ─────┘      ├── personal/store.db  notes
