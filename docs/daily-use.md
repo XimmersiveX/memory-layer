@@ -292,7 +292,7 @@ The steps, in order:
 | 2 | Ingest | A catch-up for any stretch the worker didn't get to. Moments and facts are made as the worker makes them ([stretches.md](stretches.md)). |
 | 3 | The finder | Merges a resumed session's two moments, found by their shared message ids. At most 5 a night. No model call. |
 | 4 | Repeats | If lessons were saved since the last check, one model call reads the new ones against all live lessons. It links those that are one mistake made again. Each link opens a thread for a stronger fix. |
-| 5 | Still-true | Reads old facts that hold how something stood against newer memories. Stale ones are rewritten as dated history or retired ([sorting.md](sorting.md)). |
+| 5 | Still-true | Reads old facts that hold how something stood against newer memories. Stale ones are rewritten as dated history or retired. A fact memory can't settle gets a second look with read-only tools in the folders you name (`still_true.tool_dirs`), at most 10 a night ([sorting.md](sorting.md)). |
 | 6 | The morning line | Writes `system/night.json` and a line in `system/night_runs.jsonl`. |
 
 Every change is applied at once, logged and undoable with `review(undo=[id])` ([changes.md](changes.md)).
@@ -428,7 +428,8 @@ Embeddings are local and free. The writing is not.
 - The worker and the night run call the model through `claude -p`, on the plan the `claude` command is
   signed in to.
 - The worker's calls: a moment and its facts for each stretch that went quiet.
-- The night run's calls: repeats and the still-true pass.
+- The night run's calls: repeats and the still-true pass, and when a fact is due, its second look: one call
+  with tools, measured at about 85,000 tokens read (mostly cache) and 3,000 written for 5 facts.
 - Nothing is called for a session that didn't change.
 
 **How much.** On the one machine this runs on:
