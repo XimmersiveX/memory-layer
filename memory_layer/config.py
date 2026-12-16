@@ -186,6 +186,15 @@ STILL_TRUE_NEAR = 4          # newer memories shown per fact
 STILL_TRUE_MIN_SCORE = 0.65  # a newer memory below this isn't on the same subject; none above it: no read
 STILL_TRUE_BATCH = 10        # facts per Claude call
 STILL_TRUE_CALLS = 3         # calls a night; the rest wait a night
+# The second look: facts the pass answered `check` read again in one call with read-only tools (thinker.Tools).
+# On a replay (26 facts) the tools left 0 of 6 checks open, at about 3x a plain call's tokens.
+STILL_TRUE_TOOL_FACTS = settings.get("still_true.tool_facts")  # facts a night; 0: no second look
+# Folders it may read, separated like PATH (":", on Windows ";"; default: memory-layer's own code), and extra
+# commands, ","-separated.
+STILL_TRUE_TOOL_DIRS = tuple(Path(d).expanduser() for d in (settings.get("still_true.tool_dirs") or "").split(os.pathsep)
+                             if d.strip()) or (Path(__file__).resolve().parent.parent,)
+STILL_TRUE_TOOL_COMMANDS = tuple(c.strip() for c in (settings.get("still_true.tool_commands") or "").split(",")
+                                 if c.strip())
 
 # ---------- the thinker and summaries (memory_layer/thinker.py, summarize.py, stretch_facts.py) ----------
 CLAUDE_TIMEOUT_S = 900  # one claude -p call

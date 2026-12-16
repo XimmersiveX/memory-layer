@@ -32,8 +32,8 @@ So memory keeps what stays true, and something goes back over old facts once thi
   corrects a fact with `remember` and `replaces=<id>`, which is logged as `replaced`.
 - **Reversed decisions aren't caught.** The pass reads snapshot wording and state statuses. A `decided`
   or `stated` fact that a later decision reversed is read only if it is worded as a snapshot.
-- **Notes are not evidence.** The pass reads a fact against newer memories only, not against note
-  sections. What only the machine or the code can tell is logged as `check` and left alone.
+- **Notes are not evidence.** The pass reads a fact against newer memories, and on its second look against
+  files and commands, not against note sections.
 - **Nothing blocks at write time.** Snapshot wording gets a note in the reply; the fact is still saved.
   The start-here check never refuses.
 - **Nothing checks that a claim has one home** (memory, or the project's own docs and notes).
@@ -117,6 +117,31 @@ assistant merely said.
 - The morning line gives the counts.
 - The night's record keeps the `check` facts' ids. So a check whose fact has been replaced since no longer
   counts (`memory.open_checks`).
+
+**The second look.** A fact answered `check` is read once more, with read-only tools:
+
+- One call a night, at most `still_true.tool_facts` facts (10), oldest first, after the batches. Claude backend
+  only.
+- The same prompt and evidence, and a paragraph saying what it can look at: Read, Grep and Glob in
+  `still_true.tool_dirs` (default: memory-layer's own code), and commands that read and take no path outside
+  those folders (`thinker._commands`: `git -C <a tool folder> log/show/status/config --get`, `git config --global
+  --get`, `which`, `systemctl --user status`/`list-timers`, `journalctl --user`, plus `still_true.tool_commands`).
+  A fact about code, a config or the machine is kept only on what it saw.
+- `claude -p --restricted --permission-prompts none`: anything not allowed is denied. Never read, by a file
+  tool or a command naming it: the data root, `~/.claude`, `~/.ssh`, `~/.gnupg`, `.env`, tokens, `secrets/`
+  (the file tools also keys). A folder reached through a symlink counts as where it leads. Git never gets
+  `-c`, `--output` or `--exec-path`, which run a program or write a file, and no command holds `..`. A rule
+  matches a command's words before the shell expands them, so no allowed command takes a path of its own
+  (listing is Glob's job); a command you add in `tool_commands` is yours to keep that way. Claude Code's own
+  read-only commands (`tail`, `grep`, ...) run too, but only on paths inside the folders: checked, a glob
+  reaching outside them (`ls ~/.ss?`) is denied.
+- Its verdicts go the same way; its log line adds `"tools": true`. The calls it made are in
+  `system/thinker_calls.jsonl` (`looked`, with the turns and denials).
+- A `check` it gives is final: it is read again only when a newer memory brings the fact back to the batches.
+- Its counts go with the night's (the morning line's); `looked` is how many facts it got.
+
+On a replay of 26 facts, without tools 3 of 6 checks stayed open, with tools none; where the two differed (12),
+the tools were right on 9.
 
 **If the model can't answer,** the pass stops at that call and the rest are read the next night.
 

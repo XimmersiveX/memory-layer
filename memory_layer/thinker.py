@@ -11,6 +11,12 @@ How the Claude call is isolated (so a night run doesn't feed back into memory):
   --no-session-persistence no transcript written, so ingest never sees its own calls
   --system-prompt          replaces Claude Code's default system prompt
   cwd = system/thinker      an empty folder, so no CLAUDE.md is read
+One kind of call gets read-only tools (`tools=Tools(...)`, the still-true pass's second look, docs/sorting.md):
+  --restricted             no tool runs code or fetches unless named; file tools only in the given folders
+  --tools Read,Grep,Glob,Bash, Bash only for commands that read and take no path outside the folders (_commands)
+  --disallowedTools        never the data root, ~/.claude, ~/.ssh, tokens, .env or secrets (Grep, Glob and any
+                           command naming them too); no git -c, --output or --exec-path
+  --permission-prompts none anything else is denied, never asked
 Every call is logged to system/thinker_calls.jsonl (time, backend, model, tokens, seconds).
 """
 
@@ -18,9 +24,11 @@ import json
 import os
 import subprocess
 import time
+from pathlib import Path
+from typing import NamedTuple
 
 from memory_layer.config import CLAUDE_EXE, CLAUDE_MODEL, LLM_MODEL, OLLAMA_URL, THINKER
-from memory_layer.config import CLAUDE_TIMEOUT_S, SYSTEM_DIR
+from memory_layer.config import CLAUDE_TIMEOUT_S, DATA_DIR, SYSTEM_DIR
 
 CALL_LOG = SYSTEM_DIR / "thinker_calls.jsonl"
 WORKDIR = SYSTEM_DIR / "thinker"
@@ -28,18 +36,54 @@ WORKDIR = SYSTEM_DIR / "thinker"
 
 ANSWERED_BY = "_model"  # key added to a Claude answer: the model that answered
 
+# Commands a call with tools may run, as Claude Code permission patterns (`*` any words). A rule matches the
+# command's words before the shell expands them, so none of these takes a path outside the tool folders: listing
+# and reading files is the file tools' job (kept to the folders by --restricted), and git runs only as
+# `git -C <a tool folder>...` for reading (_commands). _never() denies `..` and git's options that run a program
+# or write a file (`-c`, `--output`, `--exec-path`), whatever a pattern lets in.
+READ_ONLY_COMMANDS = ("git config --global --get *", "which *", "systemctl --user status *",
+                      "systemctl --user list-timers *", "journalctl --user *")
+GIT_READING = ("log", "show", "status", "config --get")
+
+
+class Tools(NamedTuple):
+    """Read-only tools for one call: the folders its file tools may read, and commands it may run besides
+    READ_ONLY_COMMANDS (each a permission pattern like "pacman -Q *")."""
+    dirs: tuple[Path, ...]
+    commands: tuple[str, ...] = ()
+
+
+def _commands(tools: Tools) -> tuple[str, ...]:
+    """Every command pattern the call may run: READ_ONLY_COMMANDS, git reading inside each tool folder, the user's."""
+    git = tuple(f"git -C {d}{sub} {verb} *" for d in tools.dirs for sub in ("", "/*") for verb in GIT_READING)
+    return READ_ONLY_COMMANDS + git + tuple(tools.commands)
+
+
+def _never() -> list[str]:
+    """Deny rules (they win over the allowed ones): the private paths for the file tools and for any command
+    naming them (as ~/x, $HOME/x or the full path), and git's program-running and file-writing options."""
+    home = Path.home()
+    data = str(DATA_DIR.relative_to(home)) if DATA_DIR.is_relative_to(home) else str(DATA_DIR)
+    return ([f"Read({p})" for p in (f"{DATA_DIR}/**", f"{home}/.claude/**", f"{home}/.ssh/**", f"{home}/.gnupg/**",
+                                    "**/.env*", "**/*.token", "**/*.key", "**/*.pem", "**/secrets/**")]
+            + [f"Bash(*{p}*)" for p in (data, ".claude", ".ssh", ".gnupg", ".env", ".token", "secrets")]
+            + ["Bash(*..*)", "Bash(git *-c *)", "Bash(git *--output*)", "Bash(git *--exec*)"])
+
 
 class ThinkerError(RuntimeError):
     """The backend could not answer (not signed in, offline, bad output). Skip the night; retry later."""
 
 
 def ask(system: str, user: str, schema: dict | None = None, *, backend: str | None = None,
-        purpose: str = "", model: str | None = None) -> dict:
+        purpose: str = "", model: str | None = None, tools: Tools | None = None) -> dict:
     """model: for the Claude backend, which model answers (default CLAUDE_MODEL).
-    Ingest passes the session's own model, so the model that had a conversation writes its summary."""
+    Ingest passes the session's own model, so the model that had a conversation writes its summary.
+    tools: read-only tools for this call (Claude only); its tool calls are logged with it."""
     backend = backend or THINKER
+    if tools and backend != "claude":
+        raise ThinkerError(f"tools need the claude backend, not {backend!r}")
     if backend == "claude":
-        data = _ask_claude(system, user, schema, purpose, model or CLAUDE_MODEL)
+        data = _ask_claude(system, user, schema, purpose, model or CLAUDE_MODEL, tools)
     elif backend == "local":
         data = _ask_local(system, user, purpose)
     else:
@@ -101,13 +145,51 @@ def _clean_env() -> dict:
                                  or k.startswith(("CLAUDE_CODE_", "CLAUDE_AGENT_SDK_")))}
 
 
-def _ask_claude(system: str, user: str, schema: dict | None, purpose: str, model: str) -> dict:
+def _tool_flags(tools: Tools) -> list[str]:
+    allowed = ["Read", "Grep", "Glob"] + [f"Bash({c})" for c in _commands(tools)]
+    flags = ["--output-format", "stream-json", "--verbose", "--restricted", "--tools", "Read,Grep,Glob,Bash",
+             "--allowedTools", *allowed, "--disallowedTools", *_never(),
+             "--permission-prompts", "none", "--permission-mode", "default"]
+    for d in tools.dirs:
+        flags += ["--add-dir", str(d)]
+    return flags
+
+
+def _read_stream(stdout: str) -> tuple[dict | None, list[str], int]:
+    """A stream-json reply: (the final result, the tool calls in short, how many were denied)."""
+    final, calls, denied = None, [], 0
+    for line in stdout.splitlines():
+        try:
+            ev = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(ev, dict):
+            continue
+        if ev.get("type") == "result":
+            final = ev
+        content = (ev.get("message") or {}).get("content") if isinstance(ev.get("message"), dict) else None
+        for b in content if isinstance(content, list) else []:
+            if not isinstance(b, dict):
+                continue
+            if b.get("type") == "tool_use" and b.get("name") != "StructuredOutput":
+                inp = b.get("input") or {}
+                what = inp.get("command") or inp.get("file_path") or " ".join(
+                    str(inp[k]) for k in ("pattern", "path") if inp.get(k))
+                calls.append(f"{b.get('name')}: {str(what)[:160]}")
+            elif b.get("type") == "tool_result" and b.get("is_error") and any(
+                    w in json.dumps(b.get("content")) for w in ("denied", "outside")):  # a rule, or --restricted's folders
+                denied += 1
+    return final, calls, denied
+
+
+def _ask_claude(system: str, user: str, schema: dict | None, purpose: str, model: str,
+                tools: Tools | None = None) -> dict:
     if not CLAUDE_EXE:
         raise ThinkerError("claude CLI not found (set CLAUDE_EXE)")
     WORKDIR.mkdir(parents=True, exist_ok=True)
-    cmd = [CLAUDE_EXE, "-p", "--output-format", "json", "--model", model,
-           "--tools", "", "--strict-mcp-config", "--setting-sources", "",
-           "--no-session-persistence", "--system-prompt", system]
+    cmd = [CLAUDE_EXE, "-p", "--model", model, *(_tool_flags(tools) if tools else ["--output-format", "json",
+                                                                                    "--tools", ""]),
+           "--strict-mcp-config", "--setting-sources", "", "--no-session-persistence", "--system-prompt", system]
     if schema:
         cmd += ["--json-schema", json.dumps(schema)]
     env = _clean_env()
@@ -120,10 +202,14 @@ def _ask_claude(system: str, user: str, schema: dict | None, purpose: str, model
               "error": "timeout"})
         raise ThinkerError(f"claude -p timed out after {CLAUDE_TIMEOUT_S}s") from e
     wall = round(time.perf_counter() - t, 1)
-    try:
-        out = json.loads(p.stdout)
-    except json.JSONDecodeError:
-        out = None
+    calls, denied = [], 0
+    if tools:
+        out, calls, denied = _read_stream(p.stdout)
+    else:
+        try:
+            out = json.loads(p.stdout)
+        except json.JSONDecodeError:
+            out = None
     if not out or out.get("is_error"):
         msg = (out or {}).get("result") or p.stderr.strip() or p.stdout.strip()[:300] or f"exit {p.returncode}"
         _log({"backend": "claude", "model": model, "purpose": purpose, "chars_in": len(user),
@@ -133,7 +219,9 @@ def _ask_claude(system: str, user: str, schema: dict | None, purpose: str, model
     _log({"backend": "claude", "model": model, "models_used": list((out.get("modelUsage") or {}).keys()),
           "purpose": purpose, "chars_in": len(user), "wall_s": wall,
           "input_tokens": u.get("input_tokens"), "cache_read_tokens": u.get("cache_read_input_tokens"),
-          "cache_write_tokens": u.get("cache_creation_input_tokens"), "output_tokens": u.get("output_tokens")})
+          "cache_write_tokens": u.get("cache_creation_input_tokens"), "output_tokens": u.get("output_tokens"),
+          **({"turns": out.get("num_turns"), "tool_calls": len(calls), "denied": denied, "looked": calls}
+             if tools else {})})
     data = out.get("structured_output")
     if not isinstance(data, dict):
         try:

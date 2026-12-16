@@ -24,6 +24,17 @@
 # The `claude` binary, if it isn't on PATH. Env: CLAUDE_EXE.
 # claude_exe = "/usr/local/bin/claude"
 
+[still_true]
+# The night's still-true pass reads a fact memory couldn't settle once more, with read-only tools: it reads
+# files in tool_dirs and runs a few commands that only read (git log/show/status in those folders, systemctl --user status,
+# journalctl --user, ...), never the data root, ~/.claude, ~/.ssh or secrets (docs/sorting.md). Facts a night;
+# 0 turns it off.
+# tool_facts = 10
+# Folders it may read, separated like PATH (":", on Windows ";"). Unset: memory-layer's own code.
+# tool_dirs = "~/projects:~/.config/myapp"
+# More read-only commands it may run, ","-separated, as permission patterns (`*` any words).
+# tool_commands = "pacman -Q *, hyprctl version"
+
 [embeddings]
 # Env: OLLAMA_HOST_URL.
 # ollama_url = "http://127.0.0.1:11434"

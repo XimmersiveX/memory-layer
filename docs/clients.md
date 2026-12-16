@@ -208,6 +208,11 @@ Also Claude Code's:
 - cleans Claude Code's own variables out of the environment;
 - reads its reply: `structured_output`, `usage`, `modelUsage`.
 
+With `tools=Tools(dirs, commands)` (still-true's second look only), `--tools ""` becomes `--restricted --tools
+Read,Grep,Glob,Bash`, the allowed commands as `--allowedTools`, the never-read paths as `--disallowedTools`,
+`--permission-prompts none`, an `--add-dir` per folder, and `--output-format stream-json --verbose`, read for
+the tool calls it made (logged with the turns and denials).
+
 ### Model ids
 
 - The two model settings hold names `claude --model` takes: `sonnet` and `opus`.

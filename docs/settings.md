@@ -12,7 +12,7 @@ The defaults were tuned on one person's sessions. This file is where someone els
 
 ### Chosen by the user, in `settings.toml`
 
-27 keys in 10 sections. The file travels and is backed up with the memory, next to `spaces.toml`.
+30 keys in 11 sections. The file travels and is backed up with the memory, next to `spaces.toml`.
 
 | Key | Default | What it does |
 |---|---|---|
@@ -23,6 +23,9 @@ The defaults were tuned on one person's sessions. This file is where someone els
 | `thinker.local_model` | `"memory-qwen3-4b"` | The Ollama model for the `local` backend (`ollama/memory-qwen3-4b.Modelfile`). |
 | `thinker.summary_style` | `"conversation"` | `conversation` (first person, both sides) or `standard` (third person). |
 | `thinker.claude_exe` | none | The `claude` program, if it isn't on the PATH. |
+| `still_true.tool_facts` | `10` | Facts the still-true pass reads again with read-only tools each night (0 to 30, 0: off; [sorting.md](sorting.md)). |
+| `still_true.tool_dirs` | none | Folders that look may read, separated like PATH (`:`, on Windows `;`). None: memory-layer's own code. |
+| `still_true.tool_commands` | none | More read-only commands it may run, `,`-separated permission patterns (`"pacman -Q *"`). |
 | `embeddings.ollama_url` | `"http://127.0.0.1:11434"` | Where Ollama is. `127.0.0.1`, not `localhost`, which can try IPv6 first and wait. |
 | `embeddings.model` | `"qwen3-embedding:0.6b"` | The embedding model. Changing it means re-embedding every memory. |
 | `embeddings.keep_alive` | `"24h"` | How long Ollama keeps the embedder loaded after a call. |
@@ -164,9 +167,11 @@ These carry a `fixed` reason in `SCHEMA` and are set in the file by hand:
 | `embeddings.model` | Changing it means re-embedding every memory. |
 | `embeddings.ollama_url` | Every message's text goes there. |
 | `thinker.claude_exe` | It is the program the worker and the night run. |
+| `still_true.tool_dirs`, `still_true.tool_commands` | They widen what the night may read or run. |
 | `service.host`, `service.port` | The service's and every client's address change together. |
 
-A session talked into changing the middle two could send every message elsewhere or run another program.
+A session talked into changing `ollama_url`, `claude_exe` or the `still_true` tool keys could send every
+message elsewhere, run another program, or let the night read more.
 
 ### How the writer works
 

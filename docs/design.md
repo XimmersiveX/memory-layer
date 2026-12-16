@@ -115,6 +115,10 @@ Why: a moment is a memory, not minutes.
 - Model calls go through `claude -p`.
 - Each call is isolated: no tools, no MCP servers, no settings (so no hooks), no session saved, its own
   system prompt, an empty working folder.
+- One call has read-only tools: still-true's second look (below, and [sorting.md](sorting.md)). It reads
+  files in the folders the user named and runs a short list of read-only commands; anything else is denied,
+  never asked. The data root, `~/.claude`, `~/.ssh` and secrets are denied to the file tools and to any
+  command naming them; git never gets `-c`, `--output` or `--exec-path`.
 - A local model through Ollama stays as a switch (`thinker.backend = "local"`).
 
 Why: an isolated call can't feed back into memory or be remembered as a session.
@@ -128,6 +132,8 @@ Code: `memory_layer/thinker.py`.
   one call (`summarize(..., facts=True)`).
 - Checks done by code afterwards (quotes against the transcript, duplicates) stay apart.
 - No second call judges the first. The rule for what to keep is in the prompt of the call that writes.
+- Still-true's second look is not a second judge: it reads a fact the first call answered `check` (memory
+  couldn't tell) against the machine, which the first call never saw.
 - Outcomes check that rule: what gets undone, which pushes get used, which lessons repeat.
 
 Why:

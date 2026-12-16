@@ -5,6 +5,10 @@
   2. A night with a fake Claude: a rewrite of a shared fact is applied (a `sorted` change, undoable); a retire
      of the user's decision is applied the same way, with no proposal; a
      keep and a check are only logged; a verdict for a fact not in the batch is refused. The morning line.
+  2b. The second look: a `check` fact is read once more in one call with tools (the prompt names the folders);
+     its keep settles the check, is logged as a look with tools, and isn't looked at again. The tool flags
+     (--restricted, the data root denied to files and commands, git only inside the folders and only to read,
+     no git -c, --output or `..`, no command that takes a path) and the stream reader.
   3. Read once: the next night has no candidates until a newer memory comes; then the fact is read again.
   4. dry_run: verdicts come back, nothing changes, nothing is logged.
   5. snapshot_worded; `remember` and `wrap_up` note snapshot wording; `remember(replaces=)` logs a `replaced` change that
@@ -15,6 +19,7 @@ Run: python scripts/still_true_test.py
 """
 
 import asyncio
+import json
 import os
 import re
 import shutil
@@ -84,12 +89,12 @@ def main() -> int:
             thinker.ANSWERED_BY: "claude-test"}
 
     n_changes = con.execute("SELECT count(*) FROM changes").fetchone()[0]
-    dry = still_true.run(con, ask=fake, at=NIGHT, dry_run=True)
+    dry = still_true.run(con, ask=fake, at=NIGHT, dry_run=True, tool_facts=0)
     check("dry run: verdicts back, nothing changed or logged",
           len(dry["verdicts"]) == 3 and memory.get(con, shed)["superseded_by"] is None
           and con.execute("SELECT count(*) FROM changes").fetchone()[0] == n_changes and not still_true.LOG.exists())
 
-    out = still_true.run(con, ask=fake, at=NIGHT)
+    out = still_true.run(con, ask=fake, at=NIGHT, tool_facts=0)
     check("one call for the batch, the fact and its newer memory in it",
           len(seen) == 2 and short(shed) in seen[-1] and "rack by the door" in seen[-1])
     check("counts", (out["read"], out["applied"], out["check"], out["refused"]) == (3, 2, 1, 1), str(out))
@@ -120,6 +125,49 @@ def main() -> int:
     old = {"finished": NIGHT, "still_true": {"applied": 0, "check": 1}}
     check("an older record without ids keeps its count", "1 need a look" in memory.night_line(old, con))
     con.execute("UPDATE memories SET superseded_by=NULL WHERE id=?", (fence,))
+
+    # 2b. the second look
+    due = lambda: [f["id"] for f, _ in still_true.to_look_at(con, still_true.open_ids(still_true._last()), 10)]  # noqa: E731
+    check("the check is up for a second look", due() == [fence])
+    looks = []
+
+    def fake_look(system, user, schema, *, purpose="", model=None, tools=None):
+        looks.append((system, user, tools))
+        return {"verdicts": [{"id": short(fence), "action": "keep", "why": "the gate's notes say it was fixed"}],
+                thinker.ANSWERED_BY: "claude-test"}
+
+    tools = thinker.Tools((Path("/garden"),), ("shed-lock status *",))
+    LOOK_AT = "2026-12-10T06:00:00"
+    out2 = still_true.run(con, ask=fake_look, at=LOOK_AT, calls=0, tools=tools)
+    system, user, given = looks[0] if looks else ("", "", None)
+    check("one call with the tools, the prompt naming the folders and commands",
+          len(looks) == 1 and given == tools and "/garden" in system and "shed-lock status" in system
+          and short(fence) in user and "gate latch" in user)
+    check("its keep settles the check, counted with the night's", (out2["kept"], out2["looked"], out2["check_ids"])
+          == (1, 1, []), str(out2))
+    last = still_true._last()[fence]
+    check("logged as a look with tools", last["tools"] and last["action"] == "keep", str(last))
+    check("not looked at again", due() == [])
+    flags = thinker._tool_flags(tools)
+    check("tool flags: restricted, no prompts, the data root denied, the folders added, git -C only to read",
+          "--restricted" in flags and flags[flags.index("--permission-prompts") + 1] == "none"
+          and f"Read({memory.DATA_DIR}/**)" in flags and "/garden" in flags and "Bash(shed-lock status *)" in flags
+          and any(f.startswith("Bash(*") and "memory-layer-tests" in f for f in flags)
+          and {"Bash(*.ssh*)", "Bash(*..*)", "Bash(git *-c *)", "Bash(git *--output*)", "Bash(git -C /garden log *)",
+               "Bash(git -C /garden/* show *)"} <= set(flags)
+          and not any(f.startswith(("Bash(ls", "Bash(stat", "Bash(git log", "Bash(git -C *")) for f in flags)
+          and not any(f.startswith("Bash(git -C") and not any(w in f for w in (" log", " show", " status", " config"))
+                      for f in flags), " ".join(flags[:12]))
+    stream = "\n".join(json.dumps(e) for e in (
+        {"type": "assistant", "message": {"content": [{"type": "tool_use", "name": "Read",
+                                                        "input": {"file_path": "/garden/gate.md"}}]}},
+        {"type": "user", "message": {"content": [{"type": "tool_result", "is_error": True,
+                                                  "content": "Permission to read /x has been denied."}]}},
+        {"type": "user", "message": "a plain string"},
+        {"type": "result", "num_turns": 2, "structured_output": {"verdicts": []}}))
+    final, calls, denied = thinker._read_stream(stream + "\nnot json")
+    check("the stream reader: the result, the calls, the denials",
+          final["num_turns"] == 2 and calls == ["Read: /garden/gate.md"] and denied == 1, str((calls, denied)))
 
     # 3. read once, again when something newer comes
     again = {f["id"] for f, _ in still_true.candidates(con, NIGHT2)}

@@ -29,7 +29,7 @@ undoable. How it works: `docs/design.md` first.
 - Memories fade and come back with use; none is deleted while it is built. Superseded facts stay, linked to
   what replaced them. One living data root; a restore replaces, never merges.
 - Embeddings stay local. The night's thinking goes through `claude -p`; one model call per read of the
-  same input. A session's summary is written by the model that had the session; every memory records its
+  same input (still-true's second look reads the machine, not the same input). A session's summary is written by the model that had the session; every memory records its
   writer.
 - What memory changes on its own is applied at once, logged and undoable; the rule for what to keep is in
   the call that writes it, not in a second call (`docs/changes.md`).

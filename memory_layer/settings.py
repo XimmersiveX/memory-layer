@@ -46,6 +46,12 @@ SCHEMA = {
     # A session talked into changing these could run another program, or send every message elsewhere.
     "thinker.claude_exe": Setting(str, None, env="CLAUDE_EXE",  # None: `claude` on PATH
                                   fixed="it is the program the night runs: set it in settings.toml yourself"),
+    # The still-true pass's second look, with read-only tools, at facts memory couldn't settle (docs/sorting.md).
+    # What the night may read or run is the user's to widen, never a session's.
+    "still_true.tool_facts": Setting(int, 10, low=0, high=30),
+    "still_true.tool_dirs": Setting(str, None, fixed="it widens what the night may read: set it in settings.toml yourself"),
+    "still_true.tool_commands": Setting(str, None,
+                                        fixed="it widens what the night may run: set it in settings.toml yourself"),
     "embeddings.ollama_url": Setting(str, "http://127.0.0.1:11434", env="OLLAMA_HOST_URL",
                                      fixed="every message's text goes there: set it in settings.toml yourself"),
     "embeddings.model": Setting(str, "qwen3-embedding:0.6b", fixed="changing it means re-embedding every memory"),
