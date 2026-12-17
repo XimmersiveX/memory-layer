@@ -52,7 +52,9 @@ subject follow it. Decide, for each fact, whether it still holds as far as memor
   When in doubt between keep and a change, keep. """ + memory.USER_DECISIONS_RULE + """
 - rewrite: a newer memory shows it no longer holds. Give text: one standalone sentence of the dated history
   that stays true (what was so, from when to when, and what replaced it), with nothing claimed beyond the
-  evidence. Keep {user}'s own words where the fact quotes or reports them.
+  evidence. Keep {user}'s own words where the fact quotes or reports them. The rewrite is all that stays
+  live: carry over each detail of the fact that the newer memory leaves untouched, and leave out anything it
+  makes untrue or uncertain.
 - retire: a newer live fact (give its id as `by`) already says what came of it, so the old one adds nothing.
 - check: memory can't tell and only the machine, a file or the code could (say which in why).
 

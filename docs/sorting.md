@@ -22,6 +22,7 @@ So memory keeps what stays true, and something goes back over old facts once thi
 | Sorting a stored fact: rewrite it as dated history, or retire it behind the fact that settles it | `memory.sort_fact` |
 | A nightly pass that reads old state facts against newer memories and sorts the stale ones | `still_true.py` |
 | Corrections made in a session are logged and undoable like a sort | `memory.log_replacement`, from `remember` and `wrap_up` |
+| A correction or rewrite keeps what the change leaves untouched and drops what it makes untrue or uncertain: only the new text stays live (replayed: details lost in 6 of 40 lossy replacements instead of 27, 3 stale in 60) | `remember`'s `replaces` text, `skills/memory-keep/`, `still_true` rewrite rule |
 | A note under a new fact that is worded as a snapshot | `memory.snapshot_worded`, `SNAPSHOT_NOTE` |
 | The stretch step's facts prompt and the `memory-keep` skill ask for dated history | `summarize.facts_prompt`, `skills/memory-keep/` |
 | A check on a start-here note when it is saved | `notes.start_here_problems` |

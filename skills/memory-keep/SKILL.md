@@ -38,7 +38,9 @@ is available: this store is the one every session shares. Never save secrets or 
 
 When the user clearly corrects a fact or changes a decision, `remember` the new sentence with
 `replaces=<the old fact's id from recall>`. The old fact goes cold and stays linked, and the replace
-is logged: `review(undo=[id])` takes it back. Not on
+is logged: `review(undo=[id])` takes it back. The new sentence is all that stays live: carry over each
+detail of the old fact that the change leaves untouched, and leave out anything it makes untrue or
+uncertain. Not on
 brainstorming or passing remarks; when unsure, ask first. Only facts can be replaced, not moments.
 A saved fact's reply may list earlier facts "close to" it: if the new one makes one wrong, `remember`
 the same sentence again with `replaces=<that id>` (no copy is made); same topic alone isn't enough.

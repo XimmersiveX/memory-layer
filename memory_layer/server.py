@@ -160,7 +160,9 @@ async def remember(text: str, who: str = "", status: str = "", tier: str = "", r
     tier ('detail', 'normal', 'key') overrides that; usually leave it empty.
     replaces: the id (from recall) of a fact this one corrects or updates. That fact
     goes cold and stays linked to the new one, logged so `review` can undo it. Use when the user
-    corrected it or changed a decision, or when what it says no longer holds.
+    corrected it or changed a decision, or when what it says no longer holds. The new text is all that
+    stays live: carry over each detail of the old fact that the change leaves untouched, and leave out
+    anything the change makes untrue or uncertain.
     Say what happened and when, not how things stand now: "Since X, Y is Z" goes stale unseen.
     meaningful: true means it fades very slowly (half-life {meaningful_days} days). Use rarely
     (the user, or Claude for its own memories with who='claude').
