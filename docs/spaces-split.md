@@ -110,6 +110,7 @@ Code: `PERSONAL_SCHEMA`.
 | Call | What it opens |
 |---|---|
 | `connect_read_only()` | The memory store alone. It attaches nothing, runs no schema script and waits at most a second for a lock. |
+| `connect_read_only(notes=True)` | The same, with the note stores attached read-only and the same note views as `connect()`. The wake and the start-here note use it when the store is locked. |
 | `connect(path)` | One memory store file on its own (scripts, copies). |
 | `dashboard.view` | All three, read-only, for the dashboard. |
 

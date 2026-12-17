@@ -263,12 +263,37 @@ def now() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%S")
 
 
-def connect_read_only(path=None, timeout=1.0) -> sqlite3.Connection:
+def connect_read_only(path=None, timeout=1.0, notes: bool = False) -> sqlite3.Connection:
     """The store, read-only, without connect()'s schema script and migrations. The push hook runs before
-    every message, so it waits at most a second for a lock (connect() waits 30 s)."""
+    every message, so it waits at most a second for a lock (connect() waits 30 s). `notes`: also the note
+    stores, read-only, with the same note views as connect() (a store not there yet is left out)."""
     con = sqlite3.connect(Path(path or DB_PATH).resolve().as_uri() + "?mode=ro", uri=True, timeout=timeout)
     con.row_factory = sqlite3.Row
+    if notes and path is None:
+        spaces = []
+        for space in NOTE_SPACES:
+            f = data_root.store(space, DATA_DIR)
+            if f.exists():
+                con.execute("ATTACH DATABASE ? AS " + space, (f.resolve().as_uri() + "?mode=ro",))
+                if con.execute(f"SELECT 1 FROM {space}.sqlite_master WHERE name = 'notes'").fetchone():
+                    spaces.append(space)  # a store made but never written has no tables yet
+        if spaces:
+            _note_views(con, spaces)
     return con
+
+
+def _note_views(con, spaces) -> None:
+    """Each note table as a temp view over the attached note stores, with a `space` column. Columns named from
+    the first store's table: a column another store doesn't have yet reads as NULL there, so a migration that
+    reaches one store first can't break every connection."""
+    for table in NOTE_TABLES:
+        cols = [r[1] for r in con.execute(f"PRAGMA {spaces[0]}.table_info({table})")]
+        selects = []
+        for space in spaces:
+            have = {r[1] for r in con.execute(f"PRAGMA {space}.table_info({table})")}
+            selects.append(f"SELECT '{space}' AS space, " + ", ".join(
+                c if c in have else f"NULL AS {c}" for c in cols) + f" FROM {space}.{table}")
+        con.execute(f"CREATE TEMP VIEW {table} AS " + " UNION ALL ".join(selects))
 
 
 NOTE_SPACES = data_root.SPACES[1:]  # the spaces holding notes (all but the memory), in the order they're attached
@@ -280,7 +305,7 @@ def _in_space(schema: str, space: str) -> str:
     return schema.replace("CREATE TABLE IF NOT EXISTS ", f"CREATE TABLE IF NOT EXISTS {space}.")
 
 
-def connect(path=None) -> sqlite3.Connection:
+def connect(path=None, timeout: float = 30.0) -> sqlite3.Connection:
     """The memory's store, with the personal and library stores attached (docs/spaces-split.md).
 
     Each note table is a temp view over both spaces (`notes` is personal.notes UNION ALL library.notes, with a
@@ -288,7 +313,8 @@ def connect(path=None) -> sqlite3.Connection:
     name their store (`personal.notes`): a view can't be written, so a write that forgets fails loudly. No
     transaction writes two stores (in WAL mode each file commits on its own).
 
-    `path`: a memory store file on its own (old scripts, a copy): nothing attached, no notes."""
+    `path`: a memory store file on its own (old scripts, a copy): nothing attached, no notes.
+    `timeout`: seconds to wait for another writer's lock (a hook passes less than its own limit)."""
     stores = {space: data_root.store(space, DATA_DIR) for space in data_root.SPACES}
     if path is None:
         if DATA_DIR_EXPLICIT:  # a test or scratch root: make what's missing
@@ -299,10 +325,10 @@ def connect(path=None) -> sqlite3.Connection:
             # path would otherwise give every session a second mind with nothing in it.
             raise RuntimeError(f"memory-layer: no store at {', '.join(missing)}; refusing to start an empty one "
                                "(set MEMORY_LAYER_DATA, or run the installer)")
-    con = sqlite3.connect(path or stores["memory"], timeout=30)
+    con = sqlite3.connect(path or stores["memory"], timeout=timeout)
     con.row_factory = sqlite3.Row
     con.execute("PRAGMA journal_mode=WAL")
-    con.execute("PRAGMA busy_timeout=30000")
+    con.execute(f"PRAGMA busy_timeout={int(timeout * 1000)}")
     _live_moment_index(con)
     con.executescript(SCHEMA)
     added_note_columns = False
@@ -315,16 +341,7 @@ def connect(path=None) -> sqlite3.Connection:
             # Before the views, which name personal's columns.
             added_note_columns |= _add_columns(con, f"{space}.notes", (("pace", "TEXT"), ("for_notes", "TEXT")))
         con.executescript(_in_space(PERSONAL_SCHEMA, "personal"))
-        for table in NOTE_TABLES:
-            # Columns named, from personal's table: a column one store doesn't have yet reads as NULL there, so a
-            # migration that reaches one store first can't break every connection.
-            cols = [r[1] for r in con.execute(f"PRAGMA personal.table_info({table})")]
-            selects = []
-            for space in NOTE_SPACES:
-                have = {r[1] for r in con.execute(f"PRAGMA {space}.table_info({table})")}
-                selects.append(f"SELECT '{space}' AS space, " + ", ".join(
-                    c if c in have else f"NULL AS {c}" for c in cols) + f" FROM {space}.{table}")
-            con.execute(f"CREATE TEMP VIEW {table} AS " + " UNION ALL ".join(selects))
+        _note_views(con, NOTE_SPACES)
         if added_note_columns:  # the one pass that fills the new columns from the notes' front matter
             from memory_layer import notes
             notes.fill_props(con)

@@ -35,7 +35,7 @@ def main() -> None:
         sys.stdout.flush()
 
 
-def local(raw: str, count: bool = True) -> str:
+def local(raw: str, count: bool) -> str:
     try:
         from memory_layer import wake_hook  # the store and its imports: off the fast path
         return wake_hook.start_here(json.loads(raw) if raw.strip() else {}, via="local", count=count)

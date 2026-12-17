@@ -154,7 +154,8 @@ A second SessionStart hook sends the start-here note of the project the session 
   service down it reads the store itself. A machine with only the plugin then gets nothing.
 - When the service may have got the request but was slow, the client still sends the note, but doesn't count
   the use again (`push_client.unanswered`).
-- A locked store: the note is read from the note stores directly, read-only, and not counted.
+- The note is found on a read-only connection (`connect_read_only(notes=True)`), then counted on a writable
+  one that waits at most `WAKE_LOCK_WAIT_MS`. A locked store still gets the note, uncounted.
 - The whole note without its front matter, under a line naming its path, rev and last change, and the
   check-first line.
 - Its own hook because Claude Code cuts each hook's text at 10,000 characters, separately (measured: two
