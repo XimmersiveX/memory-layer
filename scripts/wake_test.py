@@ -81,6 +81,12 @@ start_here, idea = (asyncio.run(server.notes_read(p)) for p in ("garden/start-he
 check("notes_read: a start-here note carries the check-first line, other notes don't",
       memory.CHECK_FIRST in start_here and "Beds built." in start_here and memory.CHECK_FIRST not in idea,
       start_here[:300] + " | " + idea[:200])
+found = asyncio.run(server.notes_read("garden/start-here.md", query="beds"))
+check("notes_read with a query: the rev, the check-first line, the outline, the part with its lines",
+      "rev=1" in found and memory.CHECK_FIRST in found and "1  # Garden" in found
+      and "lines 1-3 (has the words)" in found and "3\tBeds built." in found, found)
+check("...a query on a folder says it searches one note", "searches one note" in
+      asyncio.run(server.notes_read("garden/", query="beds")))
 second = wake(con, "/home/x/dev/garden", "s-second")
 check("a second session in the folder: no hand-over", "What I left" not in second, second[:400])
 again = wake(con, "/home/x/dev/garden", "s-new")

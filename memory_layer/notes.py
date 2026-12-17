@@ -25,13 +25,15 @@ import json
 import re
 import sqlite3
 import uuid
+from typing import NamedTuple
 
 import numpy as np
 
 from memory_layer import data_root, memory
 from memory_layer.config import USER_NAME, as_user
-from memory_layer.config import (NAME_MIN_CHARS, NAMES_IN_QUERY, NOTE_CHUNK_CHARS, NOTE_HALF_LIFE, NOTE_HALF_LIFE_CAP,
-                                  NOTE_KINDS, NOTE_PROVENANCE, NOTE_READ_LIMIT, NOTE_TRUST, PACE_DAYS, RECALL_NOTES,
+from memory_layer.config import (NAME_MIN_CHARS, NAMES_IN_QUERY, NOTE_CHUNK_CHARS, NOTE_FIND_LINES, NOTE_FIND_PARTS,
+                                  NOTE_HALF_LIFE, NOTE_HALF_LIFE_CAP, NOTE_KINDS, NOTE_PROVENANCE, NOTE_READ_LIMIT,
+                                  NOTE_TRUST, PACE_DAYS, RECALL_NOTES,
                                   USE_MIN_SCORE, USES_PER_SEARCH)
 
 
@@ -232,74 +234,113 @@ def _prop_values(body: str) -> tuple:
 _HEADING = re.compile(r"^(#{1,6})\s+(.*\S)\s*$")
 
 
-def sections(body: str) -> list[tuple[str, str]]:
-    """(heading path, text) for each section, in order. Headings inside ``` fences don't count. Text before
-    the first heading has heading ''. A section longer than NOTE_CHUNK_CHARS is cut at blank lines (a single
-    paragraph longer than that at line ends). Sections with nothing but their heading are left out."""
-    out, stack, lines, heading = [], [], [], ""
+class Span(NamedTuple):
+    """A heading section before any cut."""
+    heading: str        # the heading path, e.g. "Design > Tables"; '' for text before the first heading
+    start: int          # the line it starts on, counted from 1 like read()
+    lines: list[str]
+    has_heading: bool   # lines[0] is its heading (not so only for text before the first heading)
+
+
+class Piece(NamedTuple):
+    """One part search embeds: its text as sections() gives it, and the note lines it came from."""
+    text: str
+    first: int
+    last: int
+
+
+def _spans(body: str) -> list[Span]:
+    """Each heading section, in order. Headings inside ``` fences don't count; front matter is left out."""
+    text = _without_front_matter(body)
+    start = len(body[:len(body) - len(text)].splitlines()) or 1  # counted as read() counts
+    out, stack, lines, heading, has_heading = [], [], [], "", False
     fence = False
-    starts_with_heading = False
-
-    def flush():
-        content = lines[1:] if starts_with_heading else lines
-        if "\n".join(content).strip():
-            for piece in _cut("\n".join(lines).strip()):
-                out.append((heading, piece))
-
-    for line in _without_front_matter(body).splitlines():
+    for n, line in enumerate(text.splitlines(), start=start):
         if line.lstrip().startswith("```"):
             fence = not fence
         m = None if fence else _HEADING.match(line)
         if m:
-            flush()
+            out.append(Span(heading, start, lines, has_heading))
             level, name = len(m.group(1)), m.group(2)
             stack = [s for s in stack if s[0] < level] + [(level, name)]
             heading = " > ".join(s[1] for s in stack if s[0] > 1) or (stack[-1][1] if stack else "")
-            lines = [line]
-            starts_with_heading = True
+            start, lines, has_heading = n, [line], True
         else:
             lines.append(line)
-    flush()
+    out.append(Span(heading, start, lines, has_heading))
     return out
 
 
-def _cut(text: str) -> list[str]:
-    if len(text) <= NOTE_CHUNK_CHARS:
-        return [text]
-    pieces, cur = [], ""
-    for para in re.split(r"\n\s*\n", text):
-        for part in ([para] if len(para) <= NOTE_CHUNK_CHARS else _cut_lines(para)):
-            if cur and len(cur) + 2 + len(part) > NOTE_CHUNK_CHARS:
+def _span_pieces(span: Span) -> list[Piece]:
+    """A span's pieces: its text stripped, and when longer than NOTE_CHUNK_CHARS cut at blank lines (a single
+    paragraph longer than that at line ends). None when it holds nothing but its heading."""
+    if not any(line.strip() for line in span.lines[span.has_heading:]):
+        return []
+    filled = [i for i, line in enumerate(span.lines) if line.strip()]
+    lines = list(span.lines)
+    lines[filled[0]] = lines[filled[0]].lstrip()
+    lines[filled[-1]] = lines[filled[-1]].rstrip()
+    whole = Piece("\n".join(lines[filled[0]:filled[-1] + 1]), span.start + filled[0], span.start + filled[-1])
+    if len(whole.text) <= NOTE_CHUNK_CHARS:
+        return [whole]
+    paras = []  # runs of non-blank lines: (first, last) index
+    for i in filled:
+        if paras and paras[-1][1] == i - 1:
+            paras[-1][1] = i
+        else:
+            paras.append([i, i])
+    return _cut([Piece("\n".join(lines[a:b + 1]), span.start + a, span.start + b) for a, b in paras])
+
+
+def sections(body: str) -> list[tuple[str, str]]:
+    """(heading path, text) for each section, in order (_spans, _span_pieces). Text before the first heading
+    has heading ''. Sections with nothing but their heading are left out."""
+    return [(span.heading, p.text) for span in _spans(body) for p in _span_pieces(span)]
+
+
+def _cut(paras: list[Piece]) -> list[Piece]:
+    """Paragraphs joined by a blank line into pieces of at most NOTE_CHUNK_CHARS."""
+    pieces, cur = [], None
+    for para in paras:
+        for part in ([para] if len(para.text) <= NOTE_CHUNK_CHARS else _cut_lines(para)):
+            if cur and len(cur.text) + 2 + len(part.text) > NOTE_CHUNK_CHARS:
                 pieces.append(cur)
                 cur = part
             else:
-                cur = f"{cur}\n\n{part}" if cur else part
+                cur = Piece(f"{cur.text}\n\n{part.text}", cur.first, part.last) if cur else part
     if cur:
         pieces.append(cur)
     return pieces
 
 
-def _cut_lines(para: str) -> list[str]:
-    pieces, cur = [], ""
-    for line in para.splitlines():
-        while len(line) > NOTE_CHUNK_CHARS:  # one very long line: cut it plainly
-            if cur:
+def _cut_lines(para: Piece) -> list[Piece]:
+    """A paragraph too long for one piece, cut at line ends; a line too long on its own, cut plainly (its
+    slices share the line)."""
+    pieces, cur = [], None
+    for n, line in enumerate(para.text.split("\n"), start=para.first):
+        while len(line) > NOTE_CHUNK_CHARS:
+            if cur and cur.text:
                 pieces.append(cur)
-                cur = ""
-            pieces.append(line[:NOTE_CHUNK_CHARS])
+            cur = None
+            pieces.append(Piece(line[:NOTE_CHUNK_CHARS], n, n))
             line = line[NOTE_CHUNK_CHARS:]
-        if cur and len(cur) + 1 + len(line) > NOTE_CHUNK_CHARS:
+        if cur and cur.text and len(cur.text) + 1 + len(line) > NOTE_CHUNK_CHARS:
             pieces.append(cur)
-            cur = line
+            cur = Piece(line, n, n)
         else:
-            cur = f"{cur}\n{line}" if cur else line
-    if cur:
+            cur = Piece(f"{cur.text}\n{line}", cur.first, n) if cur and cur.text else Piece(line, n, n)
+    if cur and cur.text:
         pieces.append(cur)
     return pieces
 
 
 def _embed_text(title: str, heading: str, text: str) -> str:
     return f"{title} > {heading}\n{text}" if heading else f"{title}\n{text}"
+
+
+def _chunk_hash(title: str, heading: str, text: str) -> str:
+    """What note_chunks keys a section's embedding by: an unchanged section keeps it."""
+    return hashlib.sha1(_embed_text(title, heading, text).encode("utf-8")).hexdigest()
 
 
 def _prepare_chunks(con, note_id: str | None, title: str, body: str, embed_many=None) -> list[tuple]:
@@ -309,7 +350,7 @@ def _prepare_chunks(con, note_id: str | None, title: str, body: str, embed_many=
     embed_many = embed_many or memory.embed_many
     secs = sections(body)
     texts = [_embed_text(title, h, t) for h, t in secs]
-    hashes = [hashlib.sha1(t.encode("utf-8")).hexdigest() for t in texts]
+    hashes = [_chunk_hash(title, h, t) for h, t in secs]
     kept = {}
     if note_id:
         kept = {r["hash"]: r["embedding"] for r in
@@ -587,11 +628,79 @@ def read(con, path: str, *, offset=0, limit=None, at=None) -> dict:
     lines = r["body"].splitlines()
     offset = max(0, int(offset or 0))
     limit = int(limit) if limit else NOTE_READ_LIMIT
-    shown = lines[offset:offset + limit]
-    width = len(str(offset + len(shown)))
-    text = "\n".join(f"{str(offset + i + 1).rjust(width)}\t{line}" for i, line in enumerate(shown))
+    last = min(len(lines), offset + limit)
     use(con, r["id"], "read", at=at)
-    return {"note": r, "text": text, "lines": len(lines), "first": offset + 1, "last": offset + len(shown)}
+    return {"note": r, "text": _numbered(lines, offset + 1, last), "lines": len(lines), "first": offset + 1,
+            "last": max(last, offset)}
+
+
+def _numbered(lines: list[str], first: int, last: int) -> str:
+    """Lines first to last (from 1) numbered like Claude Code's Read."""
+    width = len(str(last))
+    return "\n".join(f"{str(n).rjust(width)}\t{lines[n - 1]}" for n in range(first, last + 1))
+
+
+# How a part matched a query, best first, and how notes_read says it.
+MATCHES = {"words": "has the words", "all words": "has all the words", "meaning": "by meaning"}
+
+
+def _holds(phrase: str, text: str) -> bool:
+    """phrase is in text as whole words."""
+    return re.search(r"(?<!\w)" + re.escape(phrase) + r"(?!\w)", text) is not None
+
+
+def find(con, path: str, query: str, *, limit=NOTE_FIND_PARTS, at=None) -> dict:
+    """The parts of one note that match a query, best first, and the note's outline, with line numbers like
+    read(). The parts are the ones search embeds (_span_pieces). A part holding the query as written comes
+    first, then one holding all its words, then the rest by meaning from the stored vectors; the query is
+    embedded only when the words leave room. Counts as a read.
+    Each part: {heading, first, last, text, how, score}; outline: [(line, heading line)]; words_only: the
+    embedder was down."""
+    r = _live(con, path)
+    lines = r["body"].splitlines()
+    spans = _spans(r["body"])
+    q = query.strip().lower()
+    words = re.findall(r"\w+", q)
+    found = []
+    for span in spans:
+        for p in _span_pieces(span):
+            text = p.text.lower()
+            how = "words" if _holds(q, text) else "all words" if words and all(_holds(w, text) for w in words) \
+                else "meaning"
+            found.append({"heading": span.heading, "first": p.first, "last": p.last, "how": how, "score": 0.0,
+                          "piece": p.text})
+    v, down = None, False
+    if sum(f["how"] != "meaning" for f in found) < limit:
+        try:
+            v = memory.embed(query, query=True)
+        except Exception as e:
+            if not memory.is_ollama_down(e):
+                raise
+            down = True
+    if v is not None:
+        stored = {c["hash"]: c["embedding"] for c in
+                  con.execute("SELECT hash, embedding FROM note_chunks WHERE note_id=?", (r["id"],))}
+        for f in found:
+            blob = stored.get(_chunk_hash(r["title"], f["heading"], f["piece"]))
+            f["score"] = float(np.frombuffer(blob, dtype=np.float32) @ v) if blob else 0.0
+    rank = list(MATCHES)
+    found = sorted((f for f in found if f["how"] != "meaning" or f["score"] > 0),  # no vector: no ranking
+                   key=lambda f: (rank.index(f["how"]), -f["score"]))
+    parts = []
+    for f in found:
+        if len(parts) >= limit:
+            break
+        if any(f["first"] <= c["last"] and c["first"] <= f["last"] for c in parts):
+            continue  # slices of one very long line share it
+        last = min(f["last"], f["first"] + NOTE_FIND_LINES - 1)
+        f["text"] = _numbered(lines, f["first"], last)
+        if last < f["last"]:
+            f["text"] += f"\n... this part goes on to line {f['last']}."
+        del f["piece"]
+        parts.append(f)
+    use(con, r["id"], "read", at=at, query=query)
+    return {"note": r, "lines": len(lines), "outline": [(s.start, s.lines[0]) for s in spans if s.has_heading],
+            "parts": parts, "words_only": down}
 
 
 def history(con, path: str) -> list[sqlite3.Row]:
@@ -653,7 +762,7 @@ def _named_in(q: str, notes: dict) -> list:
     """Notes whose _query_names appear in q as whole words, longest name first, at most NAMES_IN_QUERY."""
     found = []
     for r in notes.values():
-        hit = [n for n in _query_names(r) if re.search(r"(?<!\w)" + re.escape(n) + r"(?!\w)", q)]
+        hit = [n for n in _query_names(r) if _holds(n, q)]
         if hit:
             found.append((max(map(len, hit)), r))
     found.sort(key=lambda x: -x[0])

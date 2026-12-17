@@ -101,6 +101,25 @@ On every write, the columns search needs are read from the body's front matter:
 
 Table: `note_chunks`. More: how `recall` orders note hits, [search-and-push.md](search-and-push.md).
 
+### Reading one part of a long note
+
+`notes_read` with a `query` searches one note's parts: the same pieces search embeds, so a long section
+comes back as the paragraphs that match, not the whole section.
+
+| Order | A part that... |
+|---|---|
+| 1 | holds the query as written |
+| 2 | holds all its words |
+| 3 | is closest by meaning (the stored vectors; skipped, and said, when Ollama is down) |
+
+- The reply: the note's `rev`, its outline (each heading with its line), then the best 3 parts with the
+  note's own line numbers, so an edit or a ranged read can go straight there.
+- A part longer than 80 lines says where it ends.
+- Why: of 32 whole reads over 20k characters in 17 days of sessions, a phrase the session had in mind would
+  have found what it used in 19 (`ideas.md` most of all).
+
+Settings: `NOTE_FIND_PARTS`, `NOTE_FIND_LINES` in `config.py`. Code: `notes.find`.
+
 ### Research carries a pace
 
 | Pace | Days from its as-of date |
@@ -140,7 +159,7 @@ Code: `note_files.adopt`.
 
 | Tool | What it does |
 |---|---|
-| `notes_read` | A note with numbered lines (2,000 unless `limit` is given) and its `rev`. A folder path lists its notes instead. Reading counts as a use. |
+| `notes_read` | A note with numbered lines (2,000 unless `limit` is given) and its `rev`. With `query`: the note's outline (each heading and its line) and the 3 parts that match best, numbered the same way ("Reading one part" below). A folder path lists its notes instead. Reading counts as a use. |
 | `notes_edit` | An exact replace (`old` → `new`, once unless `replace_all`), a whole rewrite or a new note (`body`), or a removal with a reason. |
 | `notes_history` | A note's revisions, newest first. `restore_rev` brings an earlier text back as a new revision. |
 

@@ -15,6 +15,7 @@ description: How to look things up in memory-layer - recall vs moments vs passag
 | A moment or fact has the gist but not the detail (a number, a quote, how it was decided) | `passages` with its id and what to look for |
 | Memory has nothing on it, yet it may have been said in some session | `passages` with **no id** and what to look for: every session's words |
 | What notes there are in a folder ("what's in the wiki?") | `notes_read` on the folder (`"wiki/"`, `"my-project/"`) |
+| One part of a long note (an idea, a decision, where an entry goes) | `notes_read` with `query`: the outline and the best-matching parts, with line numbers |
 | More than 3 notes, one project's or one kind's | `recall` with `project` or `kind` (and `limit`) |
 | The exact text a research page was built from | `notes_read` a source its hit lists; `recall(library=true)` to search them |
 

@@ -834,6 +834,15 @@ def _live_facts(con) -> list[sqlite3.Row]:
     return con.execute("SELECT * FROM memories WHERE kind='fact' AND superseded_by IS NULL").fetchall()
 
 
+def is_ollama_down(exc: BaseException) -> bool:
+    """The error, or one it came from, is Ollama not answering."""
+    while exc is not None:
+        if isinstance(exc, ConnectionError) or "Failed to connect to Ollama" in str(exc):
+            return True
+        exc = exc.__cause__ or exc.__context__
+    return False
+
+
 def _rank(rows, q: np.ndarray, limit: int) -> list[tuple[float, sqlite3.Row]]:
     if not rows:
         return []

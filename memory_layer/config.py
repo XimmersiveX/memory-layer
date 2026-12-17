@@ -290,6 +290,8 @@ PACE_DAYS = {"fast": 30, "medium": 180, "slow": 730}
 NAME_MIN_CHARS = 4               # a title or alias this long or longer, found in a query as whole words, comes first
 NAMES_IN_QUERY = 2               # at most this many notes come first that way, longest names first
 NOTE_READ_LIMIT = 2000           # lines notes_read returns when no limit is given (like Claude Code's Read)
+NOTE_FIND_PARTS = 3              # parts (sections, long ones cut as search cuts them) notes_read returns for a query
+NOTE_FIND_LINES = 80             # lines shown of each; a longer part says where it ends
 NOTE_PROVENANCE = ("user", "claude", "both", "source")   # who it came from
 NOTE_TRUST = ("confirmed", "claude", "untrusted")        # confirmed by the user / written by Claude / from outside
 # Where the importer finds a notes home to import (scripts/notes_import.py), e.g. the archived one in backups/.

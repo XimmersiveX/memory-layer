@@ -145,6 +145,59 @@ notes.edit(con, "memory-layer/design.md", "One row per note.", "One row per note
 check("editing one section embeds only that section again", first == len(secs) and sum(calls) == 1,
       f"first {first}, again {sum(calls)}")
 
+# 3b. reading only the parts that match a query
+FD = "memory-layer/find.md"
+fbody = ("---\nproject: memory-layer\n---\n\n# Find\n\nIntro.\n\n## Long\n\n" + long_para.replace(
+    "Paragraph 7 ", "Paragraph 7 the zebra crossing ") + "\n\n```\n# not a heading\n```\n\n## Short\n\nOne line.\n")
+fn = notes.create(con, FD, fbody, at=T0)
+blines = fbody.splitlines()
+
+
+def lines_match(part) -> bool:
+    """Every numbered line shown is the body's line at that number."""
+    return all(blines[int(x.split("\t", 1)[0]) - 1] == x.split("\t", 1)[1]
+               for x in part["text"].splitlines() if "\t" in x)
+
+
+f = notes.find(con, FD, "zebra crossing")
+top = f["parts"][0]
+check("find: the part holding the words comes first, only that part of a long section",
+      top["how"] == "words" and "Paragraph 7 the zebra" in top["text"] and top["heading"] == "Long"
+      and "Paragraph 0" not in top["text"] and len(f["parts"]) <= notes.NOTE_FIND_PARTS, top)
+check("...its line numbers are the note's", all(lines_match(p) for p in f["parts"])
+      and top["first"] <= next(i for i, x in enumerate(blines, 1) if "zebra" in x) <= top["last"])
+check("...the outline gives every heading's line, not fenced ones, front matter counted",
+      f["outline"] == [(5, "# Find"), (9, "## Long"), (blines.index("## Short") + 1, "## Short")], f["outline"])
+check("...all the words in another order", notes.find(con, FD, "crossing zebra")["parts"][0]["how"] == "all words")
+meaning = notes._embed_text("Find", "Short", "## Short\n\nOne line.")
+check("...otherwise by meaning, from the stored vectors",
+      notes.find(con, FD, meaning)["parts"][0]["heading"] == "Short")
+check("...counts as a read, with the query", con.execute(
+    "SELECT count(*) FROM note_uses WHERE note_id=? AND how='read' AND query='zebra crossing'",
+    (fn["id"],)).fetchone()[0] == 1)
+real_embed = memory.embed
+memory.embed = lambda text, query=False: (_ for _ in ()).throw(ConnectionError("Ollama down"))
+wf = notes.find(con, FD, "zebra crossing")
+memory.embed = real_embed
+check("...words only when the embedder is down", wf["words_only"] and wf["parts"][0]["how"] == "words")
+memory.embed = lambda text, query=False: (_ for _ in ()).throw(ConnectionError("Ollama down"))
+none = notes.find(con, FD, "giraffe")
+memory.embed = real_embed
+check("...and with no words matching, no part is offered as a match", none["parts"] == [], none["parts"])
+check("...'all words' means whole words: 'ross' is not in 'crossing'",
+      notes.find(con, FD, "ross zebra")["parts"][0]["how"] != "all words")
+rep = notes.create(con, "memory-layer/repeat.md", "# R\n\n## S\n\n" + "\n\n".join(
+    f"---\nitem {i} " + "word " * 50 + "\n---" for i in range(12)) + "\n", at=T0)
+rb = rep["body"].splitlines()
+rp = [(p.text, p.first, p.last) for p in notes._span_pieces(notes._spans(rep["body"])[-1])]
+check("...a part starts on its own first line when the one before ends with the same line",
+      len(rp) > 1 and all(rb[f].startswith("item") for _, f, _ in rp[1:]), rp)
+cut = "x" * (notes.NOTE_CHUNK_CHARS * 2 + 10)
+notes.create(con, "memory-layer/oneline.md", f"# One\n\n{cut}\n\nAfter.\n", at=T0)
+ol = notes.find(con, "memory-layer/oneline.md", "after")["parts"]
+check("...pieces of one very long line don't show it twice", ol[0]["first"] == 3 and ol[0]["text"].endswith("After.")
+      and all(p["last"] < 3 for p in ol[1:]), ol)
+
 # 4. fading by kind
 notes.create(con, "how-we-work.md", "# How we work\n\nRules.\n", kind="rule", at=T0)
 notes.create(con, "wiki/METR.md", "# METR\n\nTime horizons.\n", kind="research", at=T0)
@@ -160,7 +213,8 @@ check("...cold research is left out of search, and jog finds it",
 notes.read(con, "wiki/METR.md", at=later)
 check("a read is a use: strength back up, logged",
       memory.strength(notes.get(con, "wiki/METR.md"), later) > s["wiki/METR.md"] and
-      con.execute("SELECT count(*) FROM note_uses WHERE how='read'").fetchone()[0] == 1)
+      con.execute("SELECT count(*) FROM note_uses WHERE how='read' AND note_id=?",
+                  (notes.get(con, "wiki/METR.md")["id"],)).fetchone()[0] == 1)
 
 # 5. trust, lineage, as-of
 src = notes.create(con, "wiki/sources/METR report.md", "---\nfetched: 2026-11-05\nfor: \"[[METR]]\"\n---\n"
