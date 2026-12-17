@@ -398,6 +398,8 @@ By tier:
 - A new fact restating it (a near-duplicate).
 - A jog that finds it.
 
+Notes are not under this rule yet: a note `recall` shows still counts as a use of it (`note_uses`).
+
 Being found alone is not a use, nor is a push: on a replay of our own sessions only about a quarter to
 two fifths of what recall found was then drawn on. The session that had the memory in front of it is the
 one that knows; nearly every recall falls in a stretch that is then wrapped up, which the worker never

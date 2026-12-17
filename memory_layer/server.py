@@ -316,8 +316,7 @@ async def recall(query: str, limit: int = 5, jog: bool = False, library: bool = 
         pushed = (in_context(here, memory.now(), found.get("compacted"))
                   if found and not jog and not found.get("agent_id") else set())
         vector = memory.embed(query, query=True)
-        hits = memory.search_and_log(con, query, limit=limit + len(pushed), jog=jog, vector=vector,
-                                     session="" if found and found.get("agent_id") else here)
+        hits = memory.search_and_log(con, query, limit=limit + len(pushed), jog=jog, vector=vector, session=here)
         found = any(s >= memory.USE_MIN_SCORE for s, _ in hits)
         note_hits = notes.for_recall(con, query, vector=vector, jog=jog, memory_found=found, library=library,
                                      project=project, kind=kind,
@@ -410,7 +409,7 @@ async def moments(query: str = "", limit: int = 3, since: str = "", source: str 
             rows = memory.latest_moments(con, since=since_at, source=source, project=project, limit=n)
             return "\n\n".join(memory.format_moment(r) for r in rows) or "No sessions match those filters."
         match = memory.moment_filter(since=since_at, source=source, project=project)
-        here = found["session_id"] if found and not found.get("agent_id") else ""
+        here = found["session_id"] if found else ""  # a subagent's note names its parent session
         hits = memory.search_and_log(con, query, kinds=("moment",), limit=n, match=match, session=here)
         if not hits:
             return "No matching sessions." if (since or source or project) else "No past sessions stored yet."
@@ -850,12 +849,20 @@ def _save_push_labels(con, labels, found, moment_session: str, writer: str) -> s
 
 
 def _session_shown(code_session: str) -> set[str]:
-    """Ids of the memories a recall or moments search showed this Code session (the search log)."""
+    """Ids of the memories a recall or moments search showed this Code session (the search log; a subagent's
+    searches count for its parent). Not a jog's: those were counted as a use when found."""
     out = set()
     for e in _log_lines(SEARCH_LOG, code_session):
-        if e.get("session") == code_session:
+        if e.get("session") == code_session and not e.get("jog"):
             out.update(e.get("shown") or [])
     return out
+
+
+def _all_session_pushes(code_session: str) -> set[str]:
+    """Every memory the push hook pushed into this Code session, from the whole log (not the tail
+    _session_pushes reads: a long session's first pushes can be far back)."""
+    return {i for e in _log_lines(PUSH_LOG, code_session)
+            if e.get("session_id") == code_session and e.get("mode") == "on" for i in e.get("would_push") or []}
 
 
 def _used_before(code_session: str) -> set[str]:
@@ -888,7 +895,7 @@ def _count_used(con, refs, found) -> str:
     code_session = found["session_id"] if found else ""
     if not code_session:
         return "\nUsed: not counted, this session's id wasn't found, so what it was shown can't be checked."
-    shown, pushed = _session_shown(code_session), set(_session_pushes(code_session))
+    shown, pushed = _session_shown(code_session), _all_session_pushes(code_session)
     before = _used_before(code_session) | _counted_before(code_session)
     counts, problems, lines = {"recall_used": 0, "push_used": 0}, [], []
     for ref in dict.fromkeys(refs):
@@ -914,6 +921,9 @@ def _count_used(con, refs, found) -> str:
         memory.use(con, e["memory_id"], e["how"])
         counts[e["how"]] += 1
     out = f"\nUsed: {counts['recall_used']} found and {counts['push_used']} pushed memories counted as uses."
+    if problems and not (shown or pushed):
+        logging.warning("wrap_up used: no search or push logged for session %s", code_session)
+        problems.append("no search or push is logged for this session at all (its hook notes may be missing)")
     return out + (" Not counted: " + "; ".join(problems) + "." if problems else "")
 
 

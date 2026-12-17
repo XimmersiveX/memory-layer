@@ -65,8 +65,8 @@ def find_wrap_up_call(title: str, root: str | Path, *, within_minutes: float = 1
 
 
 def take_hook_note(tool: str, value: str, folder: str | Path, *, within_minutes: float = 10, tool_use_id: str = ""):
-    """The note tool_call_hook.py left for this call (tool 'wrap_up', 'remember' or 'recall', value its
-    title, text or query), or None. The note is deleted once taken, so a later call with the same title can't reuse it.
+    """The note tool_call_hook.py left for this call (tool 'wrap_up', 'remember', 'recall' or 'moments', value
+    its title, text or query), or None. The note is deleted once taken, so a later call with the same title can't reuse it.
     With the call's tool-use id (Claude Code sends it in _meta; the hook names the note after it) the note is
     taken by that name, so two sessions' calls with the same title can't swap notes on the shared service;
     without one, or if no note has that name, the newest note with this title is taken.

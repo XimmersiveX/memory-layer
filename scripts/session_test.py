@@ -256,6 +256,13 @@ check("...a second wrap-up of the session counts them no more",
       uses_of(f_found) == ["recall_used"] and uses_of(f_push) == ["push_used"] and "0 found and 0 pushed" in out2, out2)
 server._save_push_labels(con, [server.PushLabel(id=f_push[:8], used=True)], {"session_id": "s-u"}, "s-u", "")
 check("...nor does a push label after it", uses_of(f_push) == ["push_used"], str(uses_of(f_push)))
+f_jog = memory.add_fact(con, "Jack's porch light is on a timer.", who="user", status="stated")
+with memory.SEARCH_LOG.open("a", encoding="utf-8") as fh:
+    fh.write(json.dumps({"query": "light", "session": "s-u", "jog": True, "shown": [f_jog]}) + "\n")
+out3 = server._count_used(con, [f_jog[:8]], {"session_id": "s-u"})
+check("...a jog's hits are not counted again (the jog counted them)", uses_of(f_jog) == [] and "not shown" in out3, out3)
+out4 = server._count_used(con, [f_found[:8]], {"session_id": "s-none"})
+check("...a session with nothing logged says its hook notes may be missing", "hook notes may be missing" in out4, out4)
 check("...without the session's id nothing is counted",
       "not counted" in server._count_used(con, [f_found[:8]], None) and uses_of(f_found) == ["recall_used"])
 
