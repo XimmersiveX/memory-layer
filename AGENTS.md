@@ -42,8 +42,8 @@ undoable. How it works: `docs/design.md` first.
 - `memory_layer/`: `memory.py` the store; `server.py` the MCP tools, `service.py` them over HTTP (`/push`,
   `/wake`, `/start-here`, `/turns`, `/note`); `settings.py` the data root's `settings.toml`, `config.py` the rest;
   `thinker.py` the model calls; `convert.py` (client) and `turns.py` (service) each session's copy;
-  `transcript.py`, `summarize.py`, `ingest.py`, `worker.py`, `stretch_facts.py` stretches into moments and
-  facts; `finder.py`, `repeats.py`, `still_true.py`, `night.py` the night run; `passages.py`,
+  `transcript.py`, `summarize.py`, `ingest.py`, `worker.py`, `stretch_facts.py`, `open_edits.py` stretches into
+  moments, facts and start-here Open-list edits; `finder.py`, `repeats.py`, `still_true.py`, `night.py` the night run; `passages.py`,
   `transcript_index.py` exact words; `notes.py`, `notes_import.py`, `note_files.py` notes and files; `dashboard.py`,
   `dashboard_http.py`, `dashboard_ui/` the dashboard at `/ui`, `dashboard_write.py` its undo and decide.
   Hooks: `wake_client.py`, `start_here_client.py`, `push_client.py`, `tool_call_hook.py`, `archive_transcript.py`.

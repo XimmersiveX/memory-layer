@@ -490,14 +490,20 @@ def edit(con, path: str, old: str, new: str, *, rev, replace_all=False, who=None
 
 
 def rewrite(con, path: str, body: str, *, rev, who=None, model=None, session_id=None, reason="", at=None,
-            embed_many=None):
-    """Replace the whole body (a start-here note rewritten, say)."""
+            embed_many=None, rows=None):
+    """Replace the whole body (a start-here note rewritten, say). rows: its sections already embedded
+    (prepare), so a caller holding the write lock doesn't embed under it."""
     r = _live(con, path)
     _require_rev(r, rev)
     if body == r["body"]:
         raise NoteError(f"{r['path']} already says exactly that: nothing to change.")
     return _change(con, r, body, expect_rev=int(rev), action="edit", who=who, model=model, session_id=session_id,
-                   reason=reason, at=at, embed_many=embed_many)
+                   reason=reason, at=at, embed_many=embed_many, rows=rows)
+
+
+def prepare(con, r, body: str, embed_many=None) -> list[tuple]:
+    """Note `r`'s sections for `body`, embedded (only the changed ones): for rewrite(rows=) under a lock."""
+    return _prepare_chunks(con, r["id"], title_of(r["path"], body), body, embed_many)
 
 
 def remove(con, path: str, *, rev, reason: str, who=None, model=None, session_id=None, at=None):
@@ -543,12 +549,12 @@ def restore_text(con, path: str, body: str, *, reason: str, at=None, embed_many=
 
 
 def _change(con, r, body: str, *, expect_rev: int, action: str, who, model, session_id, reason, at,
-            removing=False, revive=False, meta=None, embed_many=None):
+            removing=False, revive=False, meta=None, embed_many=None, rows=None):
     """One new revision on top of `r`, checked against expect_rev under the write lock. Embeddings are made
     first, outside the lock; if the note moved meanwhile, the change is refused like a stale read."""
     at = at or memory.now()
     title = title_of(r["path"], body)
-    rows = None if removing else _prepare_chunks(con, r["id"], title, body, embed_many)
+    rows = None if removing else rows if rows is not None else _prepare_chunks(con, r["id"], title, body, embed_many)
     with memory._locked(con):
         cur = con.execute("SELECT * FROM notes WHERE id=?", (r["id"],)).fetchone()
         if cur["rev"] != expect_rev:

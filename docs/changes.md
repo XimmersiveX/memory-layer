@@ -12,6 +12,7 @@ Everything memory changes without the user is applied at once, logged and undoab
 | Where | Logged as | What it does |
 |---|---|---|
 | The stretch step: ingest, run by the day worker and as the night's catch-up ([stretches.md](stretches.md)) | `keep_pass` | Saves the facts the stretch's own summary call wrote, after the code checks. |
+| The stretch step, for a project with a start-here note | `open_edits` | Adds, closes or changes items in the note's Open list, as the stretch's own summary call asked. |
 | The night, repeats (`repeats.py`) | `repeat` | Links lessons read as one mistake made again, and opens a thread for a stronger fix. |
 | The night, the finder (`finder.py`) | `merge` | Retires a resumed session's second moment behind the one that covers the whole conversation. |
 | The night, still-true (`still_true.py`, [sorting.md](sorting.md)) | `sorted` | Rewrites a stale fact as dated history, or retires it behind the fact that settles it. |
@@ -22,7 +23,7 @@ How each is recorded:
 
 - The first three go through `memory.apply_now`. Each has a row in `review` (kind `keep_pass`, `repeat`,
   `merge`) and one in `changes` (action `approved`).
-- The last three write only a `changes` row, with that action.
+- The others write only a `changes` row, with that action.
 
 ## A stretch's facts
 
@@ -86,6 +87,47 @@ With the local model a stretch gets its moment and no facts.
 A second reader mostly caught what the writer was never told, at twice the cost. So the rule goes where
 the facts are written.
 
+## A stretch's Open-list edits
+
+A stretch that closes with no wrap-up leaves its project's start-here note as it was. The next session gets
+the open items in its hand-over, but on a replay the next wrap-up left about 1 in 4 of them out of the note.
+So the stretch call keeps the Open list current itself.
+
+### Same call, one more field
+
+- For a project with a start-here note, the stretch call also sees the note as it stands and returns
+  `open_edits`: `add`, `close` or `change`, each with `old` (a part of the item, word for word), `new` and `why`.
+- The prompt asks only for the project's own work a later session needs to pick it up: no figures, no
+  status the thing itself shows, no reminders for elsewhere. Usually 0 to 3 edits.
+- A session too long for one call: only the last, combining call sees the note.
+
+Code: `open_edits.PROMPT`, `summarize.summarize(start_here=)`.
+
+### Code finds the item
+
+- An edit touches one whole item of the `## Open` section: a bullet or numbered line and its indented lines.
+  Nothing outside that section changes.
+- `old` must match exactly one item. One that matches none or several is skipped, and so is an `add` the
+  note already has, and anything once 5 are made (`MAX_EDITS`). A change to nothing is a close.
+- A new item goes at the end of the list, with the list's own marker (the next number, or `- `).
+
+Code: `open_edits.apply`.
+
+### Saved as one revision and one change per stretch
+
+- The note gets one revision, written by the session's model, with the session id.
+- One `changes` row, action `open_edits`, in the same transaction as the revision; the note is embedded first,
+  outside the write lock. A stretch read again makes no second one (its steps carry the moment id).
+- Edits apply only after the stretch's facts are saved; a failure here never stops ingest.
+- Every stretch with edits leaves a line in `system/open_edits.jsonl`: each edit made or skipped, and why.
+
+Code: `open_edits.save`, `ingest.open_edits_line`.
+
+### Replayed
+
+On 20 unwrapped stretches, two runs: 11 edits each, 8 or 9 useful, 1 or 2 noise, none wrong; they kept 5 and 8
+of the 12 items the next wrap-ups had dropped.
+
 ## How a change is applied
 
 `apply_now(con, kind, action, why=, source=, model=, cites=)`:
@@ -134,7 +176,7 @@ A session can save a lesson that says an earlier lesson from another conversatio
 
 - `review` with no arguments lists the changes of the last 7 days (`CHANGES_SHOWN_DAYS`), each with an id.
 - `review(undo=[id])` takes one back (`memory.undo_change`).
-- An undo's steps run in one transaction.
+- An undo's steps run in one transaction. A note's revision is made first, so a refused one changes nothing.
 - The `changes` row stays, marked `undone`.
 
 | Change | Undo puts back |
@@ -145,6 +187,7 @@ A session can save a lesson that says an earlier lesson from another conversatio
 | Sorted or replaced, with a new fact | The old fact is live again. The new one goes cold behind it. |
 | Sorted or replaced, onto a fact that was already there | The old fact is live again. A fact strengthened instead is back as it was. |
 | Setting | The file has what it had before. |
+| A stretch's Open-list edits | One new revision of the note: each item it wrote goes back to what it was (an added one goes, a closed one returns where it stood). Refused whole if an item it wrote was changed since. |
 
 ### Rules the code depends on
 

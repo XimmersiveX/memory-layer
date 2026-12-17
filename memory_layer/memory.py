@@ -1714,8 +1714,14 @@ def undo_change(con, ref: str, *, note="", at=None) -> str:
     if c["undone"]:
         raise ValueError(f"Change {c['id'][:SHORT_ID]} was already undone on {c['undone'][:16]}.")
     why = (note or "").strip() or f"undone by {USER_NAME}"
-    with con:
-        for step in json.loads(c["undo"]):
+    steps = json.loads(c["undo"])
+    note_undo = _note_items_undone(con, [s for s in steps if "note_item" in s])  # ValueError before anything moves
+    from memory_layer import notes  # notes imports this module
+    with _locked(con):  # one transaction: a note's revision and the rest
+        for r, body, rows in note_undo:
+            notes.rewrite(con, r["path"], body, rev=r["rev"], at=at, rows=rows,
+                          reason=f"undo of change {c['id'][:SHORT_ID]}: {why}")
+        for step in steps:
             if "unsupersede" in step:
                 if not con.execute("UPDATE memories SET superseded_by=NULL, updated=? WHERE id=? AND superseded_by=?",
                                    (now(), step["unsupersede"], step["was"])).rowcount:
@@ -1751,6 +1757,23 @@ def undo_change(con, ref: str, *, note="", at=None) -> str:
     return f"Undone: {c['what']}" + (" The proposal is open again." if c["action"] == "rejected" else "")
 
 
+def _note_items_undone(con, steps) -> list[tuple]:
+    """A stretch's Open-list edits taken back (open_edits.undo), per note: (note, its body undone, its sections
+    embedded), all worked out before the write lock. ValueError if an item it wrote was changed since."""
+    from memory_layer import notes, open_edits  # both import this module
+    out = []
+    for path in dict.fromkeys(s["note_item"] for s in steps):
+        r = notes.get(con, path)
+        if r is None or r["removed"]:
+            raise ValueError(f"{path} is gone; nothing to take back (`notes_history` shows it).")
+        body = r["body"]
+        for step in (s for s in steps if s["note_item"] == path):
+            body = open_edits.undo(body, step)
+        if body != r["body"]:
+            out.append((r, body, notes.prepare(con, r, body)))
+    return out
+
+
 def recent_changes(con, days=CHANGES_SHOWN_DAYS, at=None) -> list[sqlite3.Row]:
     since = (_parse(at or now()) - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%S")
     return con.execute("SELECT * FROM changes WHERE at >= ? ORDER BY at DESC", (since,)).fetchall()
@@ -1782,7 +1805,8 @@ def _tokens(n: int) -> str:
     return f"{n / 1e6:.1f}M" if n >= 1e6 else f"{n / 1e3:.0f}k" if n >= 1e3 else str(n)
 
 
-CHANGE_WORDS = {"keep_pass": "stretch fact sets saved", "repeat": "repeat(s) linked", "merge": "merge(s)"}
+CHANGE_WORDS = {"keep_pass": "stretch fact sets saved", "repeat": "repeat(s) linked", "merge": "merge(s)",
+                "open_edits": "start-here Open list(s) updated"}
 
 
 def open_checks(con, st: dict) -> int:

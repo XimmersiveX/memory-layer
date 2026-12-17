@@ -12,7 +12,7 @@ session too long even for Claude, which hasn't happened yet.
 import json
 from pathlib import Path
 
-from memory_layer import thinker
+from memory_layer import open_edits, thinker
 from memory_layer.config import SUMMARY_STYLE, THINKER, USER_GIVEN_NAME, for_user
 from memory_layer.config import CHUNK_CHARS
 from memory_layer.transcript import Session, to_text
@@ -150,13 +150,20 @@ SCHEMA = {
 SCHEMA_FACTS = {**SCHEMA, "properties": {**SCHEMA["properties"], "facts": {"type": "array", "items": FACT_ITEM}},
                 "required": list(KEYS) + ["facts"]}
 
+SCHEMA_EDITS = {**SCHEMA_FACTS, "properties": {**SCHEMA_FACTS["properties"],
+                                               "open_edits": {"type": "array", "items": open_edits.EDIT_ITEM}},
+                "required": SCHEMA_FACTS["required"] + ["open_edits"]}
+
 
 def _ask(system: str, user: str, backend: str, purpose: str = "summary", model: str | None = None,
-         facts: bool = False) -> dict:
-    data = thinker.ask(system, user, SCHEMA_FACTS if facts else SCHEMA, backend=backend, purpose=purpose, model=model)
+         facts: bool = False, edits: bool = False) -> dict:
+    data = thinker.ask(system, user, SCHEMA_EDITS if edits else SCHEMA_FACTS if facts else SCHEMA, backend=backend,
+                       purpose=purpose, model=model)
     out = {k: data.get(k) for k in KEYS}
     if facts:
         out["facts"] = [f for f in data.get("facts") or [] if isinstance(f, dict) and str(f.get("text", "")).strip()]
+    if edits:
+        out["open_edits"] = [e for e in data.get("open_edits") or [] if isinstance(e, dict)]
     for k in ("decisions", "open_items"):
         out[k] = [str(x) for x in (out[k] or []) if str(x).strip()]
     for k in ("title", "summary", "keep"):
@@ -185,35 +192,41 @@ def chunks(text: str, size: int) -> list[str]:
 
 def summarize(session: Session, backend: str | None = None, *, model: str | None = None,
               style: str | None = None, facts: bool = False, earlier: str = "", project: str = "",
-              has_notes: bool = False) -> dict:
+              has_notes: bool = False, start_here: str = "") -> dict:
     """Raises thinker.ThinkerError if the backend can't answer.
     earlier: for a later stretch of a session (docs/stretches.md), the title of its moment so far, so the
     summary knows what it continues; this part alone is summarized.
     model: which Claude model writes it (ingest passes the session's own; None = config.CLAUDE_MODEL).
     style: "conversation" or "standard" (None = config.SUMMARY_STYLE).
-    project, has_notes: the session's project and whether it keeps its own notes (facts_prompt)."""
+    project, has_notes: the session's project and whether it keeps its own notes (facts_prompt).
+    start_here: with facts, the project's start-here note as it stands: the call also returns "open_edits" for
+    its Open list (open_edits.py). In a session too long for one call only the last, combining call sees it."""
     backend = backend or THINKER
     system, combine = STYLES[style or SUMMARY_STYLE]
     facts = facts and backend == "claude"  # the local model mixed up who said what: no facts
     if facts:
         system, combine = system + "\n" + facts_prompt(project, has_notes), combine + FACTS_COMBINE
+    edits = facts and bool(start_here)
+    note = f"\n\n---\nThis project's start-here note as it stands now:\n\n{start_here}" if edits else ""
     size = CHUNK_CHARS[backend]
     text = to_text(session)
     if not text.strip():
         return {"title": session.title or "Empty session", "summary": "", "decisions": [], "open_items": [], "keep": "",
-                **({"facts": []} if facts else {})}
+                **({"facts": []} if facts else {}), **({"open_edits": []} if edits else {})}
     header = f"Session title: {session.title or '(none)'}\nProject folder: {session.cwd or session.project}\n"
     if earlier:
         header += f"Earlier in this session (already remembered on its own): {earlier}\n"
     header += f"Dates: {session.started[:10]} to {session.ended[:10]}\n\n" if facts else "\n"
     tag = f"summary {session.session_id[:8]}"  # for the call log
 
-    def ask(sys_prompt: str, user: str, purpose: str) -> dict:
+    def ask(sys_prompt: str, user: str, purpose: str, last: bool = False) -> dict:
+        if last and edits:
+            return _ask(sys_prompt + "\n" + open_edits.PROMPT, user + note, backend, purpose, model, facts, True)
         return _ask(sys_prompt, user, backend, purpose, model, facts)
 
     parts = chunks(text, size)
     if len(parts) == 1:
-        return ask(system, header + text, tag)
+        return ask(system, header + text, tag, last=True)
     partials = [ask(system, header + f"(Part {i + 1} of {len(parts)})\n\n" + p, f"{tag} part {i + 1}")
                 for i, p in enumerate(parts)]
     joined = "\n\n".join(f"Part {i + 1}:\n{json.dumps(p, ensure_ascii=False)}" for i, p in enumerate(partials))
@@ -221,4 +234,4 @@ def summarize(session: Session, backend: str | None = None, *, model: str | None
         groups = chunks(joined, size)
         partials = [ask(system + "\n\n" + combine, g, f"{tag} combine") for g in groups]
         joined = "\n\n".join(f"Part {i + 1}:\n{json.dumps(p, ensure_ascii=False)}" for i, p in enumerate(partials))
-    return ask(system + "\n\n" + combine, joined, f"{tag} combine")
+    return ask(system + "\n\n" + combine, joined, f"{tag} combine", last=True)

@@ -47,7 +47,7 @@ import sys
 import time
 from pathlib import Path
 
-from memory_layer import data_root, memory, thinker, turns
+from memory_layer import data_root, memory, notes, open_edits, thinker, turns
 from memory_layer.config import (CLAUDE_MODEL, DATA_DIR, INGEST_MAX_TRIES, INGEST_RETRY_HOURS, INGEST_TIER, LLM_MODEL,
                                   SHORT_SESSION_TIER, SHORT_SESSION_TURNS, STRETCH_GAP_MINUTES, THINKER)
 from memory_layer.config import INGEST_LOCK_STALE_HOURS, MIN_STRETCH_CHARS
@@ -221,6 +221,19 @@ def stretch_facts_line(con, sess, facts, mid, writer) -> tuple[bool, str]:
     return True, f"facts: {got}" + (f", {len(r['dropped'])} dropped ({why})" if r["dropped"] else "")
 
 
+def open_edits_line(con, project, edits, sid, writer, mid) -> str:
+    """The stretch's edits to its project's start-here Open list (memory_layer/open_edits.py), applied at once,
+    logged and undoable. Never stops ingest: the moment and facts are saved by then, and a stretch's edits are
+    worth less than reading the next one (a later wrap-up or stretch sees the note again)."""
+    try:
+        r = open_edits.save(con, project, edits, session_id=sid, model=writer, moment_id=mid)
+    except Exception as e:  # noqa: BLE001  the note moved meanwhile, Ollama down for its embedding, ...
+        return f"open edits failed: {type(e).__name__}: {e}"
+    skipped = f", {len(r['skipped'])} skipped" if r["skipped"] else ""
+    return (f"open list: {len(r['made'])} edit(s), rev {r['rev']} (undoable in `review`){skipped}" if r["made"]
+            else f"open list: nothing changed{skipped}")
+
+
 BUSY = 2  # main's return when another ingest holds the lock (the worker treats it as normal, the night as stopped)
 
 
@@ -316,10 +329,14 @@ def _main(argv=None) -> int:
                 continue
             t = time.perf_counter()
             try:
-                # One call writes the moment and its facts (one read, one call).
+                # One call writes the moment, its facts and, for a project with a start-here note, its Open-list
+                # edits (one read, one call).
+                start_here = (notes.get(con, open_edits.path_for(project)) if has_notes and args.thinker == "claude"
+                              else None)
                 s = summarize(part, backend=args.thinker, model=None if args.thinker == "local" else writer,
                               facts=True, earlier=earlier["title"] if earlier is not None else "",
-                              project=project, has_notes=has_notes)
+                              project=project, has_notes=has_notes,
+                              start_here=start_here["body"] if start_here and not start_here["removed"] else "")
                 mid = memory.upsert_moment(
                     con, sid, title=s["title"] or sess.title or "Untitled session", summary=s["summary"],
                     decisions=s["decisions"], open_items=s["open_items"], keep=s["keep"], source="code",
@@ -334,6 +351,8 @@ def _main(argv=None) -> int:
                     ok, line = stretch_facts_line(con, part, s["facts"], mid, writer)
                     print("     " + line)
                     why = "" if ok else line  # marked only once its facts are saved, so a failed one is tried again
+                if s.get("open_edits") and not why:
+                    print("     " + open_edits_line(con, project, s["open_edits"], sid, writer, mid))
             except Exception as e:  # noqa: BLE001  ThinkerError, or anything else about this one session
                 why = str(e) if isinstance(e, ThinkerError) else f"{type(e).__name__}: {e}"
             if why:

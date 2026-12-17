@@ -111,11 +111,12 @@ def _ingest_moments(con) -> dict:
 
 def _changes_since(con, last_finished: str, started: str) -> dict:
     """Changes applied at once since the night before finished (the first night: since it started), by kind
-    (keep_pass, repeat, merge): the night line's count, the day worker's stretch facts included."""
+    (keep_pass, repeat, merge, and open_edits, which has no review row): the night line's count, the day
+    worker's stretch facts and Open-list edits included."""
     when = "c.at > ?" if last_finished else "c.at >= ?"
     return {r[0]: r[1] for r in con.execute(
-        "SELECT r.kind, COUNT(*) FROM changes c JOIN review r ON r.id = c.review_id "
-        f"WHERE c.action = 'approved' AND {when} GROUP BY r.kind", (last_finished or started,))}
+        "SELECT COALESCE(r.kind, c.action), COUNT(*) FROM changes c LEFT JOIN review r ON r.id = c.review_id "
+        f"WHERE c.action IN ('approved', 'open_edits') AND {when} GROUP BY 1", (last_finished or started,))}
 
 
 def already_ran(today: str) -> bool:

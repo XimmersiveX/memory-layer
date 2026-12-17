@@ -14,7 +14,7 @@ More: how notes are stored, their kinds and revisions, [one-store.md](one-store.
 | Path | What it holds | What reads it |
 |---|---|---|
 | `how-we-work.md` | The rules every session gets. A new install starts with a short one (`templates/how-we-work.md`). | Every wake ([wake-and-rules.md](wake-and-rules.md)). |
-| `<project>/start-here.md` | The project's start-here note: what it is, how to run it, gotchas, what's settled, and a short Open list. | The wake note's last line points at it; the wrap-up skill keeps it current; `notes_edit` says when it grows past 80 lines or reads as a status log. |
+| `<project>/start-here.md` | The project's start-here note: what it is, how to run it, gotchas, what's settled, and a short Open list. | The wake note's last line points at it; the wrap-up skill keeps it current, and a stretch with no wrap-up updates its Open list ([changes.md](changes.md)); `notes_edit` says when it grows past 80 lines or reads as a status log. |
 | `<project>/history.md` | What got done, a line or two per piece of work. | The wrap-up skill adds to it. |
 | `<project>/ideas.md` | Ideas, discussion, decisions not yet taken. | Search. |
 | `wiki/<Page>.md` | Research worth keeping across projects. | Search; a page past its `pace` says to check for newer data. |

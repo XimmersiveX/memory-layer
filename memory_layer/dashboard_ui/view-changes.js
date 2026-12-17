@@ -15,6 +15,7 @@ const ACTION_WORDS = {
   approved: 'A proposal was approved and applied',
   rejected: 'A proposal was turned down',
   setting: 'A setting was changed',
+  open_edits: "A stretch with no wrap-up updated its project's Open list",
 };
 
 /** The steps of a night record that did not go well, as words. Empty when the night ran clean. */

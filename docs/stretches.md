@@ -59,6 +59,11 @@ It never says a session is still open: that can't be known.
 - They are saved at once as one change per stretch, undoable ([changes.md](changes.md)).
 - Each is dated by the stretch's start (`as_of`), not by when ingest read it.
 
+### 9. A stretch's Open-list edits come from the same call
+
+- For a project with a start-here note, the call also returns edits to the note's Open list.
+- They are applied at once as one revision and one change, undoable ([changes.md](changes.md)).
+
 ## How it is built
 
 ### Finding stretches
