@@ -16,7 +16,8 @@ new part read as its own stretch; a later wrap-up covers everything since the la
 
 1. Bring the start-here note up to date with what this session did, with `notes_edit`: in the project's
    `start-here.md`, its Open list (delete what's done, add what's new, one line each: what, waiting on
-   whom, how to check; bump `updated`), and one or two lines in its `history.md` for what got done.
+   whom, how to check; bump `updated`), and an entry in its `history.md` for what got done
+   (its own dated `##` heading, a line or two).
    Without notes for the project, its roadmap or status section.
 2. Commit the project's finished work (the store commits the notes itself). Never push unless the
    user asked for that push.

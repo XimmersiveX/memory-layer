@@ -1,7 +1,7 @@
 """Mechanical checks on the notes in the store, for the notes-lint skill (memory-layer's skills/notes-lint).
 
 Finds what a script can find: broken [[links]], missing properties, stale dates, files over their
-line limit, and sources nothing links to. The reading part (contradictions, decisions left in
+line limit, sections too long for search to point into, and sources nothing links to. The reading part (contradictions, decisions left in
 ideas.md, start-here behind the code) is Claude's, per the skill. Changes nothing.
 
 Run: python <memory-layer>/skills/notes-lint/lint_notes.py   (Linux and macOS: python3)   Standard library only.
@@ -20,6 +20,7 @@ STORES = ("personal/store.db", "library/store.db")
 QUIET_DAYS = 14          # an active project's start-here untouched this long has gone quiet
 RECHECK_DAYS = 180       # a wiki page not confirmed this long should be checked again
 LIMITS = {"start-here.md": 80, "how-we-work.md": 80}
+SECTION_CHARS = 15000    # a section this long: an outline and a search can't point into it (wiki sources excepted)
 NEEDS = {
     "start-here": ("project", "kind", "status", "updated", "summary"),
     "ideas": ("project", "kind"),
@@ -27,6 +28,7 @@ NEEDS = {
     "wiki": ("summary", "area", "researched", "checked"),
     "source": ("kind", "url", "fetched", "for"),
 }
+HEADING = re.compile(r"^#{1,6} +(.+?)\s*$")
 LINK = re.compile(r"!?\[\[([^\]|#]+)(?:#[^\]|]*)?(?:\|[^\]]*)?\]\]")
 
 
@@ -40,6 +42,23 @@ def props(text: str) -> dict:
         m = re.match(r"^([A-Za-z_][\w-]*):\s*(.*)$", line)
         if m:
             out[m.group(1)] = m.group(2).strip().strip('"') or "(list)"
+    return out
+
+
+def long_sections(body: str) -> list[tuple[str, int]]:
+    """(heading, characters) for each heading section over SECTION_CHARS; headings inside ``` fences don't count."""
+    out, heading, size, fence = [], "(before the first heading)", 0, False
+    for line in body.splitlines():
+        if line.lstrip().startswith("```"):
+            fence = not fence
+        m = None if fence else HEADING.match(line)
+        if m:
+            if size > SECTION_CHARS:
+                out.append((heading, size))
+            heading, size = m.group(1), 0
+        size += len(line) + 1
+    if size > SECTION_CHARS:
+        out.append((heading, size))
     return out
 
 
@@ -102,6 +121,11 @@ def main() -> int:
         lines = body.strip("\n").count("\n") + 1
         if limit and lines > limit:
             findings.append(("too long", rel, f"{lines} lines (limit about {limit})"))
+
+        if not rel.startswith("wiki/sources/"):
+            for heading, size in long_sections(body):
+                findings.append(("long section", rel, f"\"{heading[:60]}\": {size:,} characters (about"
+                                 f" {SECTION_CHARS:,} at most): give each entry its own heading"))
 
         if kind == "start-here" and pr.get("status") == "active":
             age = days_ago(pr.get("updated", ""))

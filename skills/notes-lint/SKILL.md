@@ -18,7 +18,8 @@ stores in the data root (or the one at `MEMORY_LAYER_DATA`):
 
     python <memory-layer>/skills/notes-lint/lint_notes.py
 
-It lists broken or ambiguous links, missing properties, files over their line limit, active projects
+It lists broken or ambiguous links, missing properties, files over their line limit, sections over
+about 15,000 characters (search can't point into them; wiki sources excepted), active projects
 gone quiet (14+ days), wiki pages to check again (180+ days), sources nothing links to, and project
 names without a `start-here.md`. Exit 0 means none.
 
@@ -34,7 +35,9 @@ Read, don't skim (`notes_read`). For each project with `status: active` (from th
 - **start-here vs AGENTS.md.** Anything that contradicts how the repo says to work.
 - **ideas.md.** Decisions sitting in the discussion that should have moved to `AGENTS.md` or
   `start-here.md`; discussion of things long settled.
-- **history.md.** Newest first, one or two lines each, no pasted start-here notes.
+- **history.md.** One entry per finished step, each under its own dated heading (`## 12-17, what`), a line or
+  two each, no pasted start-here notes; past about 100k characters, earlier months move to
+  `history-<year>-<month>.md`.
 
 For the wiki:
 
