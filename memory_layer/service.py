@@ -10,7 +10,7 @@ instead of one stdio process per session, plus:
                 archive_transcript.py is the hook
   POST /note    the PreToolUse hook's note saying which session makes a memory call (tool_call_hook.keep)
   GET  /health  "ok", for the hook's quick check and for people
-  GET  /ui      the dashboard, a read-only look at the memory (dashboard.py, dashboard_http.py; docs/dashboard.md)
+  GET  /ui      the dashboard: a look at the memory, plus undo and decide (dashboard_http.py; docs/dashboard.md)
 Every route but /health needs `Authorization: Bearer <token>`; the token is in SERVICE_TOKEN_FILE, made
 on the first start. It listens on SERVICE_HOST (127.0.0.1 for now: this machine only).
 

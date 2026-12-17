@@ -1,4 +1,4 @@
-"""The dashboard over HTTP: the page at /ui and its read-only JSON at /ui/api/<name> (docs/dashboard.md).
+"""The dashboard over HTTP: the page at /ui and its JSON at /ui/api/<name> (docs/dashboard.md).
 
 A browser can't send the service's bearer token on a page load, so /ui has its own door: /ui/login takes the
 token once (pasted, or in the link `python -m memory_layer.dashboard_http` prints, in the URL *fragment*, which
