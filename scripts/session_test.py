@@ -246,25 +246,26 @@ def uses_of(mid):
     return [r[0] for r in con.execute("SELECT how FROM uses WHERE memory_id=?", (mid,))]
 
 
-out = server._count_used(con, [f_found[:8], f_push[:8], f_other[:8], "zzzzzzzz", f_found[:8]], {"session_id": "s-u"})
+out = server._count_used(con, [f_found[:8], f_push[:8], f_other[:8], "zzzzzzzz", f_found[:8]], {"session_id": "s-u"}, server._session_pushes("s-u"))
 check("used: a found memory counts as recall_used, a pushed one as push_used",
       uses_of(f_found) == ["recall_used"] and uses_of(f_push) == ["push_used"], out)
 check("...one shown only to another session, or no memory, is named and not counted",
-      uses_of(f_other) == [] and f"{f_other[:8]}: not shown in this session" in out and "zzzzzzzz: no memory" in out, out)
-out2 = server._count_used(con, [f_found[:8], f_push[:8]], {"session_id": "s-u"})
+      uses_of(f_other) == [] and f"{f_other[:8]}: not shown in this session" in out and "No memory has id zzzzzzzz" in out, out)
+out2 = server._count_used(con, [f_found[:8], f_push[:8]], {"session_id": "s-u"}, server._session_pushes("s-u"))
 check("...a second wrap-up of the session counts them no more",
       uses_of(f_found) == ["recall_used"] and uses_of(f_push) == ["push_used"] and "0 found and 0 pushed" in out2, out2)
-server._save_push_labels(con, [server.PushLabel(id=f_push[:8], used=True)], {"session_id": "s-u"}, "s-u", "")
+server._save_push_labels(con, [server.PushLabel(id=f_push[:8], used=True)], {"session_id": "s-u"}, "s-u", "",
+                        server._session_pushes("s-u"))
 check("...nor does a push label after it", uses_of(f_push) == ["push_used"], str(uses_of(f_push)))
 f_jog = memory.add_fact(con, "Jack's porch light is on a timer.", who="user", status="stated")
 with memory.SEARCH_LOG.open("a", encoding="utf-8") as fh:
     fh.write(json.dumps({"query": "light", "session": "s-u", "jog": True, "shown": [f_jog]}) + "\n")
-out3 = server._count_used(con, [f_jog[:8]], {"session_id": "s-u"})
+out3 = server._count_used(con, [f_jog[:8]], {"session_id": "s-u"}, server._session_pushes("s-u"))
 check("...a jog's hits are not counted again (the jog counted them)", uses_of(f_jog) == [] and "not shown" in out3, out3)
-out4 = server._count_used(con, [f_found[:8]], {"session_id": "s-none"})
+out4 = server._count_used(con, [f_found[:8]], {"session_id": "s-none"}, [])
 check("...a session with nothing logged says its hook notes may be missing", "hook notes may be missing" in out4, out4)
 check("...without the session's id nothing is counted",
-      "not counted" in server._count_used(con, [f_found[:8]], None) and uses_of(f_found) == ["recall_used"])
+      "not counted" in server._count_used(con, [f_found[:8]], None, []) and uses_of(f_found) == ["recall_used"])
 
 # 5. The SessionEnd record (the copy's last record is `ended`).
 from memory_layer import ingest as ing  # noqa: E402

@@ -408,7 +408,7 @@ async def main() -> int:
           and leftover == []
           # Skills redesign: short instructions that point to the skills; push labels saved and checked.
           and len(instructions) < 1500 and "`memory-wrap-up`" in instructions
-          and f"Push labels: 1 saved, 1 used push(es) counted as uses. Not saved: zzzzzzzz: no memory with that id. Pushed here but not labelled: "
+          and f"Push labels: 1 saved, 1 used push(es) counted as uses. Not saved: No memory has id zzzzzzzz. Pushed here but not labelled: "
               f"{pushed_ids[1][:8]}." in hooked_wrap
           and [(e["memory_id"], e["used"], e["fit"], e["pushed_here"], e["code_session"]) for e in labels]
               == [(pushed_ids[0], True, "fits", True, "s-hooked")]

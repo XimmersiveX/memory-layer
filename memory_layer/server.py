@@ -27,7 +27,7 @@ from memory_layer import memory, notes, passages as passages_mod, settings as se
 from memory_layer.config import (CLAUDE_PROJECTS, CLIENT, HANDOFF_DIR, PUSH_LABEL_LOG, PUSH_LOG, WRAP_UP_LOG,
                                  WRAP_UP_LOOKUP_MINUTES, WRAP_UP_RECHECK_SECONDS, WRAP_UP_REPLY,
                                  WRAP_UP_RETRY_SECONDS, SEARCH_LOG, USED_LOG)
-from memory_layer.config import FEEDBACK, PASSAGE_MAX, PUSH_LOG_TAIL, RECALL_NOTE_MINUTES, STRETCH_GAP_MINUTES, for_user  # noqa: E402
+from memory_layer.config import FEEDBACK, PASSAGE_MAX, RECALL_NOTE_MINUTES, STRETCH_GAP_MINUTES, for_user  # noqa: E402
 from memory_layer.config import KIND_HALF_LIFE, MEANINGFUL_HALF_LIFE  # noqa: E402
 from memory_layer.config import WAKE_MAX_CHARS, WAKE_RULES_NOTE, WAKE_RULES_WARN_CHARS  # noqa: E402
 from memory_layer.push_hook import in_context
@@ -768,8 +768,9 @@ async def wrap_up(
             threads_out += ("\nOpen threads close to this session (same topic, not necessarily done). If this "
                             "conversation finished one, close it with `threads` done=[id] and tell the user; "
                             "leave the rest:\n" + "\n".join(memory.format_thread(r) for _, r in near))
-        used_out = _count_used(con, used or [], found)
-        labels_out = _save_push_labels(con, push_labels or [], found, session_id, writer[0])
+        pushed = _session_pushes(found["session_id"] if found else "")
+        used_out = _count_used(con, used or [], found, pushed)
+        labels_out = _save_push_labels(con, push_labels or [], found, session_id, writer[0], pushed)
         wake_out = "\nWake note updated." if memory.write_wake(con) else "\nWake note not updated (see server log)."
         if not found:
             threading.Thread(target=_recheck, args=(mid, title, session_id), daemon=True).start()
@@ -783,64 +784,100 @@ async def wrap_up(
 FITS = ("fits", "partly", "no")
 
 
-def _session_pushes(code_session: str) -> list[str]:
-    """Ids of the memories the push hook pushed into this Code session (newest log lines only)."""
-    if not code_session or not PUSH_LOG.exists():
+def _log_lines(path, field: str, code_session: str) -> list[dict]:
+    """The lines of a JSONL log whose `field` is this session, parsed ([] if none or no log)."""
+    if not code_session or not path.exists():
         return []
-    with open(PUSH_LOG, "rb") as f:
-        size = f.seek(0, 2)
-        f.seek(max(0, size - PUSH_LOG_TAIL))
-        lines = f.read().decode("utf-8", errors="replace").splitlines()
     out = []
-    for line in lines:
-        try:
-            e = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        if e.get("session_id") == code_session and e.get("mode") == "on":
-            out += [i for i in e.get("would_push") or [] if i not in out]
+    with open(path, encoding="utf-8", errors="replace") as f:
+        for line in f:
+            if code_session in line:  # cheap test first; most lines are other sessions'
+                try:
+                    e = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if e.get(field) == code_session:
+                    out.append(e)
     return out
 
 
-def _save_push_labels(con, labels, found, moment_session: str, writer: str) -> str:
-    """The session's own judgment of each push, one line each in system/push_labels.jsonl.
-    Says which pushes went unlabelled. A push the session
-    used counts as a full use ('push_used'), so what pushes bring up and Claude draws
-    on stays warm; only one the log shows was pushed into this session, so a label can't boost any memory."""
+def _session_pushes(code_session: str) -> list[str]:
+    """Ids of the memories the push hook pushed into this Code session, oldest first."""
+    return list(dict.fromkeys(i for e in _log_lines(PUSH_LOG, "session_id", code_session)
+                              if e.get("mode") == "on" for i in e.get("would_push") or []))
+
+
+def _session_shown(code_session: str) -> set[str]:
+    """Ids of the memories a recall or moments search showed this Code session (the search log; a subagent's
+    searches count for its parent). Not a jog's: those were counted as a use when found."""
+    return {i for e in _log_lines(SEARCH_LOG, "session", code_session) if not e.get("jog")
+            for i in e.get("shown") or []}
+
+
+def _record_uses(con, code_session: str, wanted) -> tuple[dict, str]:
+    """Count each (memory id, how) as a use, at most once per session whatever asked (a second wrap-up, `used`
+    or a push label). USED_LOG is the record of what was counted, so it is written first.
+    Returns ({how: n}, error or "")."""
+    before = {e.get("memory_id") for e in _log_lines(USED_LOG, "session", code_session)}
+    lines = []
+    for mid, how in wanted:
+        if mid not in before:
+            lines.append({"at": memory.now(), "session": code_session, "memory_id": mid, "how": how})
+            before.add(mid)
+    counts = {"recall_used": 0, "push_used": 0}
+    if not lines:
+        return counts, ""
+    try:
+        with USED_LOG.open("a", encoding="utf-8") as f:
+            f.writelines(json.dumps(e) + "\n" for e in lines)
+    except OSError as e:
+        return counts, str(e)
+    for e in lines:
+        memory.use(con, e["memory_id"], e["how"])
+        counts[e["how"]] += 1
+    return counts, ""
+
+
+def _resolve(con, ref: str, problems: list) -> str | None:
+    """A memory's full id from a short one, or None with the reason added to `problems`."""
+    try:
+        return memory.resolve_memory(con, ref, live=False)["id"]
+    except ValueError as e:
+        problems.append(str(e).rstrip("."))
+        return None
+
+
+def _save_push_labels(con, labels, found, moment_session: str, writer: str, pushed: list[str]) -> str:
+    """The session's own judgment of each push (feedback mode), one line each in system/push_labels.jsonl.
+    Says which pushes went unlabelled. A push labelled used that the log shows was pushed into this session
+    counts as a use ('push_used'), once per session (`_record_uses`)."""
     code_session = found["session_id"] if found else ""
-    pushed = _session_pushes(code_session)
-    lines, saved, problems = [], 0, []
+    lines, problems = [], []
     for lab in labels:
-        ref = lab.id.strip()
-        row = memory._by_prefix(con, "memories", ref.lower()) if ref else []  # literal prefix, not LIKE
-        if len(row) != 1:
-            problems.append(f"{ref or '(empty id)'}: {'no memory' if not row else 'ambiguous'} with that id")
+        mid = _resolve(con, lab.id, problems)
+        if not mid:
             continue
-        mid = row[0]["id"]
         fit = lab.fit.strip().lower()
         lines.append({"at": memory.now(), "memory_id": mid, "used": lab.used,
                       "fit": fit if fit in FITS else lab.fit.strip(), "stale": lab.stale, "note": lab.note.strip(),
                       "pushed_here": mid in pushed if code_session else None,
                       "code_session": code_session, "moment_session": moment_session, "writer": writer})
-        saved += 1
-    # Counted once per push (a session that wraps up twice labels its earlier pushes again), and only once
-    # the labels are on disk, since they are the record of what was counted.
-    counted = {e["memory_id"] for e in lines if e["used"] and e["pushed_here"]} - _counted_before(code_session)
-    counted -= _used_before(code_session)
     if lines:
         try:
             with PUSH_LABEL_LOG.open("a", encoding="utf-8") as f:
-                for e in lines:
-                    f.write(json.dumps(e, ensure_ascii=False) + "\n")
+                f.writelines(json.dumps(e, ensure_ascii=False) + "\n" for e in lines)
         except OSError as e:
             return f"\nPush labels NOT saved: {e}"
-    for mid in counted:
-        memory.use(con, mid, "push_used")
+    counts, err = _record_uses(con, code_session, [(e["memory_id"], "push_used") for e in lines
+                                                   if e["used"] and e["pushed_here"]])
     labelled = {e["memory_id"] for e in lines}
     missing = [m[:memory.SHORT_ID] for m in pushed if m not in labelled] if FEEDBACK else []  # off: none asked for
-    if not (saved or problems or missing):
+    if not (lines or problems or missing):
         return ""
-    out = f"\nPush labels: {saved} saved" + (f", {len(counted)} used push(es) counted as uses." if counted else ".")
+    n = counts["push_used"]
+    out = f"\nPush labels: {len(lines)} saved" + (f", {n} used push(es) counted as uses." if n else ".")
+    if err:
+        out += f" Uses NOT counted: {err}."
     if problems:
         out += " Not saved: " + "; ".join(problems) + "."
     if missing:
@@ -848,100 +885,35 @@ def _save_push_labels(con, labels, found, moment_session: str, writer: str) -> s
     return out
 
 
-def _session_shown(code_session: str) -> set[str]:
-    """Ids of the memories a recall or moments search showed this Code session (the search log; a subagent's
-    searches count for its parent). Not a jog's: those were counted as a use when found."""
-    out = set()
-    for e in _log_lines(SEARCH_LOG, code_session):
-        if e.get("session") == code_session and not e.get("jog"):
-            out.update(e.get("shown") or [])
-    return out
-
-
-def _all_session_pushes(code_session: str) -> set[str]:
-    """Every memory the push hook pushed into this Code session, from the whole log (not the tail
-    _session_pushes reads: a long session's first pushes can be far back)."""
-    return {i for e in _log_lines(PUSH_LOG, code_session)
-            if e.get("session_id") == code_session and e.get("mode") == "on" for i in e.get("would_push") or []}
-
-
-def _used_before(code_session: str) -> set[str]:
-    """Memories an earlier wrap-up of this Code session named in `used` (and so counted)."""
-    return {e.get("memory_id") for e in _log_lines(USED_LOG, code_session) if e.get("session") == code_session}
-
-
-def _log_lines(path, code_session: str) -> list[dict]:
-    """The lines of a JSONL log that mention this session, parsed ([] if none or no log)."""
-    if not code_session or not path.exists():
-        return []
-    out = []
-    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
-        if code_session in line:
-            try:
-                out.append(json.loads(line))
-            except json.JSONDecodeError:
-                continue
-    return out
-
-
-def _count_used(con, refs, found) -> str:
+def _count_used(con, refs, found, pushed: list[str]) -> str:
     """Count the memories this session says it drew on as a use: `recall_used` for one a search showed it,
-    `push_used` for one a push brought; each once per session (a second wrap-up, or a push label, counts it
-    no more). An id the session wasn't shown is named and not counted: only what was in front of it can have
-    helped. Logged in USED_LOG before counting, since that is the record of what was counted."""
-    refs = [r.strip() for r in refs if r.strip()]
+    `push_used` for one a push brought; once per session (`_record_uses`). An id the session wasn't shown
+    is named and not counted: only what was in front of it can have helped."""
+    refs = list(dict.fromkeys(r.strip() for r in refs if r.strip()))
     if not refs:
         return ""
     code_session = found["session_id"] if found else ""
     if not code_session:
         return "\nUsed: not counted, this session's id wasn't found, so what it was shown can't be checked."
-    shown, pushed = _session_shown(code_session), _all_session_pushes(code_session)
-    before = _used_before(code_session) | _counted_before(code_session)
-    counts, problems, lines = {"recall_used": 0, "push_used": 0}, [], []
-    for ref in dict.fromkeys(refs):
-        row = memory._by_prefix(con, "memories", ref.lower())  # literal prefix, not LIKE
-        if len(row) != 1:
-            problems.append(f"{ref}: {'no memory' if not row else 'ambiguous'} with that id")
+    shown = _session_shown(code_session)
+    wanted, problems = [], []
+    for ref in refs:
+        mid = _resolve(con, ref, problems)
+        if not mid:
             continue
-        mid = row[0]["id"]
         how = "recall_used" if mid in shown else "push_used" if mid in pushed else ""
-        if not how:
+        if how:
+            wanted.append((mid, how))
+        else:
             problems.append(f"{ref}: not shown in this session")
-        elif mid not in before:
-            lines.append({"at": memory.now(), "session": code_session, "memory_id": mid, "how": how})
-            before.add(mid)
-    if lines:
-        try:
-            with USED_LOG.open("a", encoding="utf-8") as f:
-                for e in lines:
-                    f.write(json.dumps(e) + "\n")
-        except OSError as e:
-            return f"\nUsed: NOT counted: {e}"
-    for e in lines:
-        memory.use(con, e["memory_id"], e["how"])
-        counts[e["how"]] += 1
+    counts, err = _record_uses(con, code_session, wanted)
+    if err:
+        return f"\nUsed: NOT counted: {err}"
     out = f"\nUsed: {counts['recall_used']} found and {counts['push_used']} pushed memories counted as uses."
     if problems and not (shown or pushed):
         logging.warning("wrap_up used: no search or push logged for session %s", code_session)
         problems.append("no search or push is logged for this session at all (its hook notes may be missing)")
     return out + (" Not counted: " + "; ".join(problems) + "." if problems else "")
-
-
-def _counted_before(code_session: str) -> set[str]:
-    """Memories an earlier wrap-up of this Code session already labelled used (and so counted)."""
-    if not code_session or not PUSH_LABEL_LOG.exists():
-        return set()
-    out = set()
-    for line in PUSH_LABEL_LOG.read_text(encoding="utf-8", errors="replace").splitlines():
-        if code_session not in line:
-            continue
-        try:
-            e = json.loads(line)
-        except json.JSONDecodeError:
-            continue
-        if e.get("code_session") == code_session and e.get("used") and e.get("pushed_here"):
-            out.add(e.get("memory_id"))
-    return out
 
 
 def _log_wrap_up(**entry) -> None:

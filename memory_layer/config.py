@@ -210,7 +210,6 @@ RECALL_NOTE_MINUTES = 1            # recall takes only a hook note this fresh (q
 RECALL_PUSHED_GIST_CHARS = 80      # recall's one line for a memory just pushed into the session: this much of it
 PUSH_LOG_PROMPT_CHARS = 500         # how much of the message the push log keeps (the full text is in the archived transcript)
 PUSH_REPEAT_TAIL_BYTES = 1_000_000  # bytes of pushes.jsonl read for the repeat check (PUSH_REPEAT_MINUTES)
-PUSH_LOG_TAIL = 2_000_000           # bytes of pushes.jsonl wrap_up reads to find this session's pushes
 PUSH_WRAP_UP_MAX_WORDS = 30         # "let's wrap up" pushes nothing only in a message this short
 WRAP_UP_TAIL_BYTES = 1_000_000      # the wrap_up call looked for was written seconds ago, at the end of the transcript
 
