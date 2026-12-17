@@ -1747,12 +1747,15 @@ def undo_change(con, ref: str, *, note="", at=None) -> str:
     so the night never proposes it again. A setting goes back to what the file had, unless it was changed
     again since."""
     at = at or now()
+    ref, _, item = ref.partition(":")
     c = resolve_change(con, ref)
     if c["undone"]:
         raise ValueError(f"Change {c['id'][:SHORT_ID]} was already undone on {c['undone'][:16]}.")
     why = (note or "").strip() or f"undone by {USER_NAME}"
     steps = json.loads(c["undo"])
-    note_undo = _note_items_undone(con, [s for s in steps if "note_item" in s])  # ValueError before anything moves
+    if item:
+        return _undo_note_item(con, c, steps, item, why, at)
+    note_undo = _note_items_undone(con, [s for s in steps if "note_item" in s and not s.get("undone")])  # ValueError before anything moves
     from memory_layer import notes  # notes imports this module
     with _locked(con):  # one transaction: a note's revision and the rest
         for r, body, rows in note_undo:
@@ -1795,6 +1798,34 @@ def undo_change(con, ref: str, *, note="", at=None) -> str:
     return f"Undone: {c['what']}" + (" The proposal is open again." if c["action"] == "rejected" else "")
 
 
+def _note_items(steps) -> list[dict]:
+    """A stretch's Open-list edit steps in the order it made them (`review` numbers them from 1)."""
+    return [s for s in steps if "note_item" in s][::-1]
+
+
+def _undo_note_item(con, c, steps, item: str, why: str, at: str) -> str:
+    """One item of a stretch's Open-list edits taken back (`id:n`), so a wrong item goes without a right one
+    from the same stretch. The change is marked undone once all its items are."""
+    items, cid = _note_items(steps), c["id"][:SHORT_ID]
+    if not items:
+        raise ValueError(f"Change {cid} is taken back whole: undo=['{cid}'].")
+    if not item.isdigit() or not 1 <= int(item) <= len(items):
+        raise ValueError(f"Change {cid} has items 1 to {len(items)}.")
+    step = items[int(item) - 1]
+    if step.get("undone"):
+        raise ValueError(f"Item {item} of change {cid} was already undone on {step['undone'][:16]}.")
+    note_undo = _note_items_undone(con, [step])  # ValueError before anything moves
+    step["undone"] = at
+    from memory_layer import notes  # notes imports this module
+    with _locked(con):
+        for r, body, rows in note_undo:
+            notes.rewrite(con, r["path"], body, rev=r["rev"], at=at, rows=rows,
+                          reason=f"undo of item {item} of change {cid}: {why}")
+        con.execute("UPDATE changes SET undo=?, undone=? WHERE id=?",
+                    (json.dumps(steps), at if all(s.get("undone") for s in items) else None, c["id"]))
+    return f"Undone: item {item} of change {cid} ({step['note_item']}): {step['op']} {(step['now'] or step['was'])[:80]}"
+
+
 def _note_items_undone(con, steps) -> list[tuple]:
     """A stretch's Open-list edits taken back (open_edits.undo), per note: (note, its body undone, its sections
     embedded), all worked out before the write lock. ValueError if an item it wrote was changed since."""
@@ -1819,8 +1850,12 @@ def recent_changes(con, days=CHANGES_SHOWN_DAYS, at=None) -> list[sqlite3.Row]:
 
 def format_change(c) -> str:
     done = f", undone {c['undone'][:16]}" if c["undone"] else ""
+    items = [] if c["undone"] else _note_items(json.loads(c["undo"] or "[]"))
+    each = ("\n  One item at a time, undo=[id:n]: " + "; ".join(
+        f"{n} {s['op']} {(s['now'] or s['was'])[:60]}" + (" (undone)" if s.get("undone") else "")
+        for n, s in enumerate(items, 1))) if len(items) > 1 else ""
     return f"- {c['id'][:SHORT_ID]}  {c['at'][:16]} {c['action']}{done}: {c['what']}" + (
-        f"\n  Why: {c['why']}" if c["why"] else "")
+        f"\n  Why: {c['why']}" if c["why"] else "") + each
 
 
 # ---------- the wake note (docs/wake-and-rules.md) ----------

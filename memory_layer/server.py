@@ -617,7 +617,8 @@ async def review(approve: list[str] | None = None, reject: list[str] | None = No
     """What memory changed without the user in the last 7 days, each with a change id: facts a stretch
     saved for a session that wasn't wrapped up, lessons linked as a mistake made again, a resumed session's
     duplicate moment merged, stale facts sorted, settings changed. With no ids: list them.
-    undo=[change ids] takes one back (nothing is deleted; an undone change isn't made again); note:
+    undo=[change ids] takes one back (nothing is deleted; an undone change isn't made again), 'id:n'
+    only item n of a stretch's Open-list edits; note:
     optional reason. approve=[ids] / reject=[ids] decide a proposal still open from before changes were
     applied at once. The `memory-review` skill has the walk-through."""
 

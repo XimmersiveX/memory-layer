@@ -128,6 +128,34 @@ check("undo_change restores the note", note["body"] == NOTE and note["rev"] == 3
 check("the change is marked undone",
       con.execute("SELECT undone FROM changes WHERE id=?", (r["change"],)).fetchone()[0] is not None)
 
+# 4b. One item at a time (`id:n`, numbered as `review` lists them): a wrong item goes, a right one stays.
+r = open_edits.save(con, "porch", edits, session_id="s-porch-2", model="claude-test", moment_id="m2")
+cid = r["change"][:8]
+listed = memory.format_change(con.execute("SELECT * FROM changes WHERE id=?", (r["change"],)).fetchone())
+check("review numbers the items", "undo=[id:n]: 1 close" in listed and "2 add" in listed, listed)
+print(memory.undo_change(con, cid + ":2"))
+body = notes.get(con, "porch/start-here.md")["body"]
+check("item 2 taken back, item 1 kept", "Doorbell" not in body and "Gate sensor" not in body, body)
+row = con.execute("SELECT * FROM changes WHERE id=?", (r["change"],)).fetchone()
+check("the change is not undone yet", row["undone"] is None)
+check("review marks the item undone", "(undone)" in memory.format_change(row), memory.format_change(row))
+for bad in (cid + ":2", cid + ":3", cid + ":x"):
+    try:
+        memory.undo_change(con, bad)
+        check(f"{bad} refused", False)
+    except ValueError as e:
+        check(f"{bad} refused", True, str(e))
+print(memory.undo_change(con, cid))  # the rest: item 1 only, item 2 isn't taken back twice
+body = notes.get(con, "porch/start-here.md")["body"]
+check("the whole undo takes back what's left", body == NOTE, body)
+check("then the change is undone",
+      con.execute("SELECT undone FROM changes WHERE id=?", (r["change"],)).fetchone()[0] is not None)
+r = open_edits.save(con, "porch", edits, session_id="s-porch-3", model="claude-test", moment_id="m3")
+for n in ("1", "2"):
+    memory.undo_change(con, r["change"][:8] + ":" + n)
+check("undoing every item undoes the change", notes.get(con, "porch/start-here.md")["body"] == NOTE and
+      con.execute("SELECT undone FROM changes WHERE id=?", (r["change"],)).fetchone()[0] is not None)
+
 # 5. summarize asks for open_edits only with a start-here note, and in the last call only.
 calls = []
 real_ask = summarize.thinker.ask

@@ -181,6 +181,8 @@ A session can save a lesson that says an earlier lesson from another conversatio
 
 - `review` with no arguments lists the changes of the last 7 days (`CHANGES_SHOWN_DAYS`), each with an id.
 - `review(undo=[id])` takes one back (`memory.undo_change`).
+- A stretch's Open-list edits can also go one item at a time: `review` numbers them, `undo=["id:n"]` takes
+  back item n and keeps the rest. The change is marked `undone` once every item is.
 - An undo's steps run in one transaction. A note's revision is made first, so a refused one changes nothing.
 - The `changes` row stays, marked `undone`.
 
@@ -192,7 +194,7 @@ A session can save a lesson that says an earlier lesson from another conversatio
 | Sorted or replaced, with a new fact | The old fact is live again. The new one goes cold behind it. |
 | Sorted or replaced, onto a fact that was already there | The old fact is live again. A fact strengthened instead is back as it was. |
 | Setting | The file has what it had before. |
-| A stretch's Open-list edits | One new revision of the note: each item it wrote goes back to what it was (an added one goes, a closed one returns where it stood). Refused whole if an item it wrote was changed since. |
+| A stretch's Open-list edits | One new revision of the note: each item it wrote goes back to what it was (an added one goes, a closed one returns where it stood). Refused whole if an item it wrote was changed since. `id:n` takes back only item n. |
 
 ### Rules the code depends on
 

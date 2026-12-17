@@ -30,6 +30,8 @@ What makes a change wrong, by kind:
 - **keep_pass**: a fact about one project that has its own notes (it belongs there), something memory
   already held, a to-do that will be stale in days, or not what was said. If only one fact of a set is
   wrong, undo the set and `remember` the good ones.
+- **open_edits**: an item that isn't a real open item (an "only if" offer nobody asked for) or says
+  something untrue. If only one item of a change is wrong, `undo=["id:n"]` takes back just that one.
 - **repeat**: not the same cause (one fix wouldn't have prevented both); a shared topic isn't enough. A
   linked repeat opens a thread for the stronger fix: pick it yourself (a guard, a rule in the project's
   `AGENTS.md`, a line in how-we-work; stronger than an earlier fix it says didn't hold), put it in place, tell the user and close the thread; ask first
