@@ -12,7 +12,9 @@
   8. The rules (how-we-work.md) come first, the whole stays under WAKE_MAX_CHARS (compact, then cut), the rules
      are saved as the last good copy, and the client sends that copy alone when the store can't be opened.
   9. The second hook: the folder's start-here note in full (any case), counted as a use and logged; nothing for
-     a folder without one; cut at a line when too long; the client sends it with the service down.
+     a folder without one; cut at a line when too long; the client sends it with the service down; a subfolder
+     or git worktree gets its project's note, the nearest name first; front matter left out; count=False sends
+     it uncounted; a locked store reads it from the note store directly.
 Uses a throwaway data folder (data/wake-test). Needs Ollama (embeddings); no Claude calls.
 Run: ~/.local/share/memory-layer/venv/bin/python scripts/wake_test.py
 """
@@ -221,6 +223,42 @@ r = subprocess.run([sys.executable, "-I", str(ROOT / "memory_layer" / "start_her
                    text=True, env={**os.environ}, timeout=60)
 check("...the client, service down: builds it here", "Sand the shelves." in r.stdout, r.stdout[:300] + r.stderr[-300:])
 
+# The project as ingest finds it: a subfolder, a git worktree; front matter left out; an uncounted send.
+tree = TEST_DATA / "tree"
+(tree / "shop" / "src").mkdir(parents=True)
+(tree / "shop" / ".git" / "worktrees" / "jig").mkdir(parents=True)
+(tree / "shop-jig").mkdir()
+(tree / "shop-jig" / ".git").write_text(f"gitdir: {tree / 'shop' / '.git' / 'worktrees' / 'jig'}\n")
+
+
+def sh_text(cwd, **kw):
+    got = wake_hook.start_here({"cwd": str(cwd)}, **kw)
+    return json.loads(got)["hookSpecificOutput"]["additionalContext"] if got else ""
+
+
+check("...a subfolder gets its project's note", "Sand the shelves." in sh_text(tree / "shop" / "src"))
+check("...a git worktree gets its main checkout's note", "Sand the shelves." in sh_text(tree / "shop-jig"))
+con = memory.connect()
+notes.create(con, "shop-jig/start-here.md", "# Jig\n\nGlue the base.\n", reason="test")
+con.close()
+check("...the nearest name wins: a worktree with a note of its own gets that one",
+      "Glue the base." in sh_text(tree / "shop-jig") and "Sand the shelves." not in sh_text(tree / "shop-jig"))
+con = memory.connect()
+notes.create(con, "fm/start-here.md", "---\nproject: fm\nkind: start-here\n---\n\n# Fm\n\nOil the saw.\n", reason="test")
+con.close()
+fm = sh_text("/srv/fm")
+check("...the front matter is left out", "Oil the saw." in fm and "kind: start-here" not in fm, fm[-200:])
+con = memory.connect()
+before = con.execute("SELECT count(*) FROM note_uses WHERE how='wake'").fetchone()[0]
+con.close()
+sh_text("/srv/fm", count=False)
+con = memory.connect()
+after = con.execute("SELECT count(*) FROM note_uses WHERE how='wake'").fetchone()[0]
+con.close()
+log = [json.loads(line) for line in (TEST_DATA / "system" / "wakes.jsonl").read_text().splitlines()]
+check("...count=False (the service may have counted it): sent and logged, not counted",
+      after == before and log[-1]["counted"] is False, f"{before} {after} {log[-1]}")
+
 broken = TEST_DATA.parent / "wake-test-broken"
 shutil.rmtree(broken, ignore_errors=True)
 (broken / "system").mkdir(parents=True)
@@ -239,11 +277,15 @@ real_connect = memory.connect
 memory.connect = lambda *a, **k: (_ for _ in ()).throw(sqlite3.OperationalError("database is locked"))
 try:
     locked = json.loads(wake_hook.respond({"session_id": "s-locked", "cwd": "/home/x/dev/shop"}))
+    locked_sh = wake_hook.start_here({"session_id": "s-locked", "cwd": "/home/x/dev/shop"})
 finally:
     memory.connect = real_connect
 locked = locked["hookSpecificOutput"]["additionalContext"]
 check("a locked store (read-only, no note views): the rules from the last good copy, and the note",
       "test the rope" in locked and "# Memory wake note" in locked, locked[:500])
+locked_sh = json.loads(locked_sh)["hookSpecificOutput"]["additionalContext"] if locked_sh else ""
+check("a locked store: the start-here note read from the note store directly, uncounted",
+      "Sand the shelves." in locked_sh, locked_sh[:300])
 check("the store can't be opened: the last rules alone", "test the rope" in ctx and "couldn't be opened" in ctx,
       out.stdout.decode()[:300] + out.stderr.decode()[-500:])
 shutil.rmtree(broken, ignore_errors=True)

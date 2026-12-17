@@ -46,7 +46,7 @@ Code: `summarize.facts_prompt`.
 - The project is the session's folder, or the nearest folder up that has notes. For a git worktree, its
   main checkout counts too.
 
-Code: `ingest.session_project`.
+Code: `ingest.session_project`, `memory.project_folders`.
 
 ### Code checks before saving
 

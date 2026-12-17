@@ -146,16 +146,23 @@ full by its own hook (below). The hand-over is only this short message, shown on
 
 A second SessionStart hook sends the start-here note of the project the session opens in.
 
-- The project is the folder's last part, any case: `~/Work/Shop` gets `shop/start-here.md`.
+- The project is found as ingest finds it (`memory.project_folders`): the session's folder, then each folder
+  up to the home folder, and for a git worktree its main checkout. The first name with a
+  `<name>/start-here.md` note wins, any case: `~/Work/Shop/src` and a worktree of `~/Work/Shop` both get
+  `shop/start-here.md`.
 - `start_here_client.py` posts to the service's `/start-here`; `wake_hook.start_here` answers. With the
   service down it reads the store itself. A machine with only the plugin then gets nothing.
-- The whole note, under a line naming its path, rev and last change, and the check-first line.
+- When the service may have got the request but was slow, the client still sends the note, but doesn't count
+  the use again (`push_client.unanswered`).
+- A locked store: the note is read from the note stores directly, read-only, and not counted.
+- The whole note without its front matter, under a line naming its path, rev and last change, and the
+  check-first line.
 - Its own hook because Claude Code cuts each hook's text at 10,000 characters, separately (measured: two
   hooks of 9,208 each both arrived whole). The wake note uses most of its own room.
 - Over `WAKE_MAX_CHARS`: cut at a line, with a pointer to `notes_read`.
 - No note for the folder: nothing.
 - Counted as a use of the note (`note_uses`, how `wake`), and logged in `system/wakes.jsonl` with
-  `part: start-here`.
+  `part: start-here` and `counted`.
 
 Why: sessions had to remember to `notes_read` it. Of 129 sessions from 12-02 in folders with one, 84 read
 it in their first 6 tool calls, 33 later (some 40 to 78 calls in), 12 never.

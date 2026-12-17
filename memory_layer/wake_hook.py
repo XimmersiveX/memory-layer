@@ -10,8 +10,8 @@ in full (start_here, below): Claude Code cuts each hook's text at 10,000 charact
 import json
 import time
 
-from memory_layer import memory, notes, settings
-from memory_layer.config import SYSTEM_DIR, WAKE_LOCK_WAIT_MS, WAKE_MAX_CHARS, WAKE_RULES_NOTE
+from memory_layer import data_root, memory, notes, settings
+from memory_layer.config import DATA_DIR, SYSTEM_DIR, WAKE_LOCK_WAIT_MS, WAKE_MAX_CHARS, WAKE_RULES_NOTE
 from memory_layer.wake_client import RULES_COPY, hook_json  # stdlib-only, so the client needs no store
 
 WAKE_LOG = SYSTEM_DIR / "wakes.jsonl"
@@ -30,38 +30,67 @@ START_HERE_HEAD = ("From memory-layer: this project's start-here note, `{path}` 
 START_HERE_TAIL = "\n…cut to fit; `notes_read` has the rest.\n"
 
 
-def start_here(payload: dict, via: str = "service") -> str:
-    """The second SessionStart hook's whole answer: the start-here note of the project the session opens in
-    (`<folder name>/start-here.md`, any case), counted as a use; '' if there is none."""
+def start_here(payload: dict, via: str = "service", count: bool = True) -> str:
+    """The second SessionStart hook's whole answer: the start-here note of the project the session opens in,
+    counted as a use; '' if there is none. The project is the nearest folder up, or a git worktree's main
+    checkout, with a `<name>/start-here.md` note, any case (memory.project_folders). `count=False`: the
+    service may already have counted this start (the client gave up waiting), so only send and log it."""
     folder = payload.get("cwd") or ""
-    name = memory.folder_name(folder)
-    if not name:
+    names = memory.project_folders(folder)
+    if not names:
         return ""
+    paths = [f"{n.lower()}/start-here.md" for n in names]
     try:
         con, writable = memory.connect(), True
         con.execute(f"PRAGMA busy_timeout={WAKE_LOCK_WAIT_MS}")
-    except Exception:
-        con, writable = memory.connect_read_only(), False
-    try:
-        r = con.execute("SELECT * FROM notes WHERE lower(path)=? AND removed IS NULL",
-                        (f"{name.lower()}/start-here.md",)).fetchone()
-        if r is None:
-            return ""
-        if writable:
-            try:
-                notes.use(con, r["id"], "wake")
-            except Exception:  # a locked store: send the note anyway, uncounted
-                pass
-    finally:
-        con.close()
+    except Exception:  # the store locked or unwritable: read the note stores directly, uncounted
+        r, writable = _start_here_read_only(paths), False
+    if writable:
+        try:
+            r = _nearest(con.execute(f"SELECT * FROM notes WHERE lower(path) IN ({','.join('?' * len(paths))}) "
+                                     "AND removed IS NULL", paths).fetchall(), paths)
+            if r is not None and count:
+                try:
+                    notes.use(con, r["id"], "wake")
+                except Exception:  # a locked store: send the note anyway, uncounted
+                    count = False
+        finally:
+            con.close()
+    if r is None:
+        return ""
+    body = notes._without_front_matter(r["body"]).strip()
     text = (START_HERE_HEAD.format(path=r["path"], rev=r["rev"], updated=(r["updated"] or "")[:10]) + "\n"
-            + memory.CHECK_FIRST + "\n\n" + r["body"].strip() + "\n")
+            + memory.CHECK_FIRST + "\n\n" + body + "\n")
     cut = len(text) > WAKE_MAX_CHARS
     if cut:
         text = text[:WAKE_MAX_CHARS - len(START_HERE_TAIL)].rsplit("\n", 1)[0] + START_HERE_TAIL
     _log(via=via, part="start-here", session_id=payload.get("session_id") or "", folder=folder,
-         source=payload.get("source", ""), note=r["path"], rev=r["rev"], chars=len(text), trimmed="cut" if cut else "")
+         source=payload.get("source", ""), note=r["path"], rev=r["rev"], chars=len(text), trimmed="cut" if cut else "",
+         counted=bool(writable and count))
     return hook_json(text)
+
+
+def _nearest(rows, paths: list[str]):
+    """Of the start-here notes found, the one for the nearest project folder."""
+    return min(rows, key=lambda r: paths.index(r["path"].lower()), default=None)
+
+
+def _start_here_read_only(paths: list[str]):
+    """The start-here note read from each note store on its own, read-only: connect_read_only has no note views."""
+    rows = []
+    for space in memory.NOTE_SPACES:
+        try:
+            ro = memory.connect_read_only(data_root.store(space, DATA_DIR))
+        except Exception:  # noqa: BLE001
+            continue
+        try:
+            rows += ro.execute(f"SELECT * FROM notes WHERE lower(path) IN ({','.join('?' * len(paths))}) "
+                               "AND removed IS NULL", paths).fetchall()
+        except Exception:  # noqa: BLE001 - a store without notes yet
+            pass
+        finally:
+            ro.close()
+    return _nearest(rows, paths)
 
 
 def respond(payload: dict, via: str = "service") -> str:

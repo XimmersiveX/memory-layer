@@ -188,17 +188,6 @@ def writer_for(sess, thinker: str, override: str | None = None) -> str:
     return override or sess.main_model() or CLAUDE_MODEL
 
 
-def _worktree_main(folder: Path) -> str:
-    """The main checkout's folder name when `folder` is a git worktree (its .git is a file pointing into
-    <main>/.git/worktrees/), else ''. Read from the file, not git: the folder may be gone by ingest."""
-    try:
-        line = (folder / ".git").read_text().strip() if (folder / ".git").is_file() else ""
-    except OSError:
-        return ""
-    gitdir = Path(line.removeprefix("gitdir:").strip()) if line.startswith("gitdir:") else None
-    return gitdir.parents[2].name if gitdir and gitdir.parent.name == "worktrees" else ""
-
-
 def session_project(con, sess) -> tuple[str, bool]:
     """The session's project and whether it keeps its own notes: then nothing about it goes in memory
     (summarize.facts_prompt). Notes name a project by its folder; a session in a subfolder or a git worktree
@@ -207,14 +196,10 @@ def session_project(con, sess) -> tuple[str, bool]:
     if not sess.cwd:
         return "", False
     with_notes = {r[0] for r in con.execute("SELECT DISTINCT project FROM notes WHERE removed IS NULL")}
-    here, home = Path(sess.cwd), Path.home()
-    for folder in (here, *here.parents):
-        if folder == home:
-            break
-        for name in (folder.name, _worktree_main(folder)):
-            if name in with_notes:
-                return name, True
-    return here.name, False
+    for name in memory.project_folders(sess.cwd):
+        if name in with_notes:
+            return name, True
+    return Path(sess.cwd).name, False
 
 
 def stretch_facts_line(con, sess, facts, mid, writer) -> tuple[bool, str]:

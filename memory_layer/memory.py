@@ -1831,6 +1831,33 @@ def folder_name(cwd: str) -> str:
     return (cwd or "").replace("\\", "/").rstrip("/").split("/")[-1]
 
 
+def worktree_main(folder: Path) -> str:
+    """The main checkout's folder name when `folder` is a git worktree (its .git is a file pointing into
+    <main>/.git/worktrees/), else ''. Read from the file, not git: the folder may be gone by ingest."""
+    try:
+        line = (folder / ".git").read_text().strip() if (folder / ".git").is_file() else ""
+    except OSError:
+        return ""
+    gitdir = Path(line.removeprefix("gitdir:").strip()) if line.startswith("gitdir:") else None
+    return gitdir.parents[2].name if gitdir and gitdir.parent.name == "worktrees" else ""
+
+
+def project_folders(cwd: str) -> list[str]:
+    """The names a session's project may go by, nearest first: each folder from `cwd` up to (not including) the
+    home folder, and for a git worktree its main checkout's name. Notes name a project by its folder, so the
+    first of these that has notes is the project (ingest.session_project, wake_hook.start_here)."""
+    if not cwd:
+        return []
+    here, home, names = Path(cwd.replace("\\", "/")), Path.home(), []
+    for folder in (here, *here.parents):
+        if folder == home:
+            break
+        for name in (folder.name, worktree_main(folder)):
+            if name and name not in names:
+                names.append(name)
+    return names
+
+
 def _where(r) -> str:
     """'code, memory-layer': the tab and the project folder's last part."""
     d = json.loads(r["details"] or "{}")
