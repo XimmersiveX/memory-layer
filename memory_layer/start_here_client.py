@@ -26,9 +26,10 @@ def main() -> None:
     try:
         out = ask_service(raw, "/start-here")
     except Exception as e:
-        # Built here when the service didn't answer. If it may have got the request (slow, not refused), it may
-        # have counted this start already: send the note, uncounted.
-        out = "" if data_root.missing() else local(raw, count=unanswered(e))
+        # Built here when the service didn't answer. If it may have counted this start already (slow, not
+        # refused and not failed: a 5xx comes before its count), send the note uncounted.
+        count = unanswered(e) or (getattr(e, "code", None) or 0) >= 500
+        out = "" if data_root.missing() else local(raw, count=count)
     if out:
         sys.stdout.buffer.write(out.encode("utf-8"))
         sys.stdout.flush()

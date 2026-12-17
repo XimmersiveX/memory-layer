@@ -40,10 +40,13 @@ def start_here(payload: dict, via: str = "service", count: bool = True) -> str:
     if not names:
         return ""
     paths = [f"{n.lower()}/start-here.md" for n in names]
+    con = None
     try:
         con, writable = memory.connect(), True
         con.execute(f"PRAGMA busy_timeout={WAKE_LOCK_WAIT_MS}")
     except Exception:  # the store locked or unwritable: read the note stores directly, uncounted
+        if con is not None:
+            con.close()
         r, writable = _start_here_read_only(paths), False
     if writable:
         try:

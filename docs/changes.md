@@ -44,7 +44,7 @@ Code: `summarize.facts_prompt`.
 - The code says whether the session's project keeps its own notes. If it does, nothing about that project
   goes in memory.
 - The project is the session's folder, or the nearest folder up that has notes. For a git worktree, its
-  main checkout counts too.
+  main checkout counts too. A Windows path is walked the same way.
 
 Code: `ingest.session_project`, `memory.project_folders`.
 
