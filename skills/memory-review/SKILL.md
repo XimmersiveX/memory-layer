@@ -32,7 +32,7 @@ What makes a change wrong, by kind:
   wrong, undo the set and `remember` the good ones.
 - **repeat**: not the same cause (one fix wouldn't have prevented both); a shared topic isn't enough. A
   linked repeat opens a thread for the stronger fix: pick it yourself (a guard, a rule in the project's
-  `AGENTS.md`, a line in how-we-work), put it in place, tell the user and close the thread; ask first
+  `AGENTS.md`, a line in how-we-work; stronger than an earlier fix it says didn't hold), put it in place, tell the user and close the thread; ask first
   only for hooks, global settings and the other machine.
 - **merge**: two sessions at the same time with the same question on different models are a comparison
   made on purpose, not a duplicate: bring the retired one back.

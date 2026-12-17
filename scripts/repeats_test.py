@@ -133,6 +133,42 @@ cid = con.execute("SELECT c.id FROM changes c JOIN review r ON r.id = c.review_i
 memory.undo_change(con, cid, note="different mistakes")
 check("undo takes the link back", not memory.linked_repeats(con, [h, i]))
 check("an undone group isn't linked again", repeats.run(con, since, ask=ask_with(grp)).startswith("0 linked"))
+
+# One mistake, one thread: a repeat sharing a lesson with an open fix thread joins it, whatever its wording.
+def fix_threads():
+    return con.execute("SELECT * FROM threads WHERE status='open' AND text LIKE 'Put a stronger fix%'").fetchall()
+
+
+def last_repeat_change():
+    return con.execute("SELECT c.* FROM changes c JOIN review r ON r.id = c.review_id WHERE r.kind='repeat' "
+                       "ORDER BY c.at DESC, c.rowid DESC LIMIT 1").fetchone()
+
+
+def uses(tid):
+    return con.execute("SELECT count(*) FROM uses WHERE memory_id=?", (tid,)).fetchone()[0]
+
+
+j, _ = save(con, "I said the night run was broken from the wake note's line; its log showed it ran.", "s-9")
+uses_before = uses(fix[0]["id"])
+repeats.run(con, since, ask=ask_with([{"lessons": [short(j), short(g)],
+                                        "mistake": "trusted a snapshot line over the real log"}]))
+joined = last_repeat_change()
+check("a repeat sharing a lesson with an open fix thread joins it",
+      [t["id"] for t in fix_threads()] == [fix[0]["id"]] and {"fix_thread": fix[0]["id"]} in json.loads(joined["undo"])
+      and uses(fix[0]["id"]) == uses_before + 1, str([t["text"] for t in fix_threads()]))
+memory.undo_change(con, joined["id"], note="test")
+check("undoing a join leaves the thread open", [t["id"] for t in fix_threads()] == [fix[0]["id"]])
+memory.close_thread(con, fix[0]["id"], "done", note="a check-memory line in the rules note")
+k, _ = save(con, "I told Jack his tool had no export from training knowledge; memory had the export notes.", "s-10")
+repeats.run(con, since, ask=ask_with([{"lessons": [short(k), short(e)], "mistake": "answered without recall"}]))
+again_open = fix_threads()
+check("after a fix was closed, the new thread says it didn't hold, and what it was",
+      len(again_open) == 1 and "didn't hold" in again_open[0]["text"]
+      and "a check-memory line in the rules note" in again_open[0]["text"], str([t["text"] for t in again_open]))
+check("...and undo would drop that new thread",
+      {"drop_thread": again_open[0]["id"]} in json.loads(last_repeat_change()["undo"]))
+memory.close_thread(con, again_open[0]["id"], "dropped", note="test")
+
 many = [{"lessons": [short(x), short(y)], "mistake": f"mistake {n}"}
         for n, (x, y) in enumerate([(g, a), (g, b), (g, c1), (g, d), (h, a), (h, b), (h, c1)])]  # new + earlier; d isn't a lesson
 capped = repeats.run(con, since, ask=ask_with(many), limit=5)

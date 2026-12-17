@@ -1593,8 +1593,8 @@ def apply_now(con, kind: str, action: dict, *, why: str, source: str, model=None
     """Record one change and apply it at once, logged in `changes` with its undo. None if the same change was
     made or undone before (the night runs every night; an undone one stays undone). Raises ValueError, with
     nothing recorded, if it no longer applies (a memory it names was replaced since). Any failure while
-    applying is raised too, its row marked `failed`, so a later try can make it. A repeat also opens a
-    thread for the stronger fix a live session puts in place."""
+    applying is raised too, its row marked `failed`, so a later try can make it. A repeat also opens or
+    joins the thread for the stronger fix a live session puts in place (_repeat_thread)."""
     at = at or now()
     action = _check_action(con, kind, action)  # ValueError if it no longer applies: nothing is recorded
     if _made_before(con, kind, action):
@@ -1613,13 +1613,50 @@ def apply_now(con, kind: str, action: dict, *, why: str, source: str, model=None
     cid = _log_change(con, at, rid, "approved", what, why, model, undo)
     con.commit()
     if kind == "repeat":
-        # The fix is made by a live session: the thread shows in memory-layer's wake note, beside the night line.
-        tid, existing, _ = open_thread(con, f"Put a stronger fix in place for a mistake made again: {action['mistake']}.",
-                                       project=FIX_PROJECT, origin=source, at=at)
-        if existing is None:
-            con.execute("UPDATE changes SET undo=? WHERE id=?", (json.dumps(undo + [{"drop_thread": tid}]), cid))
-            con.commit()
+        step = _repeat_thread(con, action, source=source, at=at)
+        con.execute("UPDATE changes SET undo=? WHERE id=?", (json.dumps(undo + [step]), cid))
+        con.commit()
     return msg
+
+
+def _fix_threads(con, lessons) -> list[tuple]:
+    """The fix threads earlier repeats opened or joined that share a lesson with `lessons`, from the change
+    log: [(thread row, how many lessons shared)]. A repeat change names its thread in its undo steps
+    (`drop_thread` when it opened it, `fix_thread` when it joined it); an undone change counts no more."""
+    want, per = set(lessons), {}
+    for r in con.execute("SELECT r.payload, c.undo FROM changes c JOIN review r ON r.id = c.review_id "
+                         "WHERE r.kind = 'repeat' AND c.undone IS NULL"):
+        for tid in (s.get("drop_thread") or s.get("fix_thread") for s in json.loads(r["undo"] or "[]")):
+            if tid:
+                per.setdefault(tid, set()).update(json.loads(r["payload"]).get("lessons") or [])
+    out = []
+    for tid, ids in per.items():
+        t = get_thread(con, tid)
+        if t is not None and want & ids:
+            out.append((t, len(want & ids)))
+    return out
+
+
+def _repeat_thread(con, action: dict, *, source: str, at: str) -> dict:
+    """The thread a linked repeat asks a live session to fix it in (it shows in memory-layer's wake note).
+    A repeat sharing a lesson with an open fix thread joins it (one more use), so one mistake has one thread
+    however its wording shifts from night to night. Otherwise a new thread opens; when a fix for the same
+    lessons was made and closed before, it says that fix didn't hold. Returns the step `changes` keeps:
+    `drop_thread` (undo drops it) or `fix_thread` (joined: undo leaves it, only the use was this change's)."""
+    found = _fix_threads(con, action["lessons"])
+    live = sorted((x for x in found if x[0]["status"] == "open"), key=lambda x: (-x[1], x[0]["opened"]))
+    if live:
+        thread_use(con, live[0][0]["id"], at=at)
+        return {"fix_thread": live[0][0]["id"]}
+    text = f"Put a stronger fix in place for a mistake made again: {action['mistake'].rstrip('.')}."
+    held = [t for t, _ in found if t["status"] == "done" and t["closed"]]
+    if held:
+        last = max(held, key=lambda t: t["closed"])
+        made = f" ({last['note'].strip()[:160]})" if (last["note"] or "").strip() else ""
+        text += (f" The fix closed on {last['closed'][:10]}{made} didn't hold: pick a stronger kind of fix "
+                 "than that one.")
+    tid, existing, _ = open_thread(con, text, project=FIX_PROJECT, origin=source, at=at)
+    return {"fix_thread": tid} if existing is not None else {"drop_thread": tid}
 
 
 def _log_change(con, at, review_id, action, what, why, model, undo) -> str:
@@ -1745,6 +1782,7 @@ def undo_change(con, ref: str, *, note="", at=None) -> str:
                 if settings.in_file(step["setting"]) != step["now"]:
                     raise ValueError(f"`{step['setting']}` was changed again since; change it with `settings`.")
                 settings.write(step["setting"], step["was"])
+            # a `fix_thread` step only names the thread a repeat joined: its one use stays
             elif "drop_thread" in step:
                 con.execute("UPDATE threads SET status='dropped', closed=?, note=?, updated=? WHERE id=? AND status='open'",
                             (at, f"the change that opened it was undone: {why}", now(), step["drop_thread"]))

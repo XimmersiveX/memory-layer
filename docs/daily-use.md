@@ -291,7 +291,7 @@ The steps, in order:
 | 1 | Ollama | Checks that Ollama answers. If it doesn't, ingest is skipped and the night is recorded as stopped. The later steps still run. |
 | 2 | Ingest | A catch-up for any stretch the worker didn't get to. Moments and facts are made as the worker makes them ([stretches.md](stretches.md)). |
 | 3 | The finder | Merges a resumed session's two moments, found by their shared message ids. At most 5 a night. No model call. |
-| 4 | Repeats | If lessons were saved since the last check, one model call reads the new ones against all live lessons. It links those that are one mistake made again. Each link opens a thread for a stronger fix. |
+| 4 | Repeats | If lessons were saved since the last check, one model call reads the new ones against all live lessons. It links those that are one mistake made again. Each link opens a thread for a stronger fix, or joins the open one for the same lessons. |
 | 5 | Still-true | Reads old facts that hold how something stood against newer memories. Stale ones are rewritten as dated history or retired. A fact memory can't settle gets a second look with read-only tools in the folders you name (`still_true.tool_dirs`), at most 10 a night ([sorting.md](sorting.md)). |
 | 6 | The morning line | Writes `system/night.json` and a line in `system/night_runs.jsonl`. |
 

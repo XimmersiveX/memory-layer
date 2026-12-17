@@ -158,6 +158,11 @@ of the 12 items the next wrap-ups had dropped.
 
 - The thread reads "Put a stronger fix in place for a mistake made again: …".
 - It is opened under the home project, so it shows in that project's wake note.
+- One mistake, one thread: a repeat that shares a lesson with an open fix thread joins it (one more use)
+  instead of opening another, however the mistake is worded that night. The change log knows each fix
+  thread's lessons: a repeat's undo steps name the thread it opened (`drop_thread`) or joined (`fix_thread`).
+- A fix that didn't hold: when the thread for the same lessons was closed as done, the new one quotes the
+  date and the closing note and asks for a stronger kind of fix than that one.
 - The fix itself (a line in the rules note, a project's `AGENTS.md`, a guard) is made by a live session,
   which closes the thread.
 - The night never edits rules or commits in a repository.
@@ -182,7 +187,7 @@ A session can save a lesson that says an earlier lesson from another conversatio
 | Change | Undo puts back |
 |---|---|
 | A stretch's facts (`keep_pass`) | Each fact it saved goes cold (strength 0, never deleted). A fact it strengthened instead gets its strength, half-life and last use back. |
-| Repeat | The links it added are removed. The fix thread is dropped if still open. |
+| Repeat | The links it added are removed. A fix thread it opened is dropped if still open; one it joined stays. |
 | Merge | The retired moment is live again. The link it added is removed. |
 | Sorted or replaced, with a new fact | The old fact is live again. The new one goes cold behind it. |
 | Sorted or replaced, onto a fact that was already there | The old fact is live again. A fact strengthened instead is back as it was. |
