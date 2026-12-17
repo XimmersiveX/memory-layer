@@ -180,7 +180,7 @@ function histogramSummary(bins, coldBelow, coldCount) {
 
 const PANELS = [
   { title: 'Memories made', series: [['moments', 'moments', 'a'], ['facts', 'facts', 'b']] },
-  { title: 'Memories used', series: [['recall', 'found by a recall', 'a'], ['push_used', 'pushed and used', 'b']] },
+  { title: 'Memories used', series: [['recall', 'from a search', 'a'], ['push_used', 'pushed and used', 'b']] },
   { title: 'Pushed into a session', series: [['pushed', 'pushes', 'a']] },
 ];
 
@@ -195,7 +195,7 @@ export function activityChart(days) {
     const out = [tipTitle(day(d.day, { weekday: true }))];
     out.push(tipRow(num(d.moments), d.moments === 1 ? 'moment made' : 'moments made', 'a'));
     out.push(tipRow(num(d.facts), d.facts === 1 ? 'fact made' : 'facts made', 'b'));
-    out.push(tipRow(num(d.recall), d.recall === 1 ? 'use by a recall' : 'uses by a recall', 'a'));
+    out.push(tipRow(num(d.recall), d.recall === 1 ? 'use from a search' : 'uses from a search', 'a'));
     out.push(tipRow(num(d.push_used), d.push_used === 1 ? 'pushed memory used' : 'pushed memories used', 'b'));
     out.push(tipRow(num(d.pushed), `${d.pushed === 1 ? 'push' : 'pushes'} in ${plural(d.prompts, 'prompt')}`, 'a'));
     return out;

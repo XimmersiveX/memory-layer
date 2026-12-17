@@ -273,8 +273,8 @@ def activity(con, days=45, at=None) -> dict:
         if d in day:
             day[d]["moments" if kind == "moment" else "facts"] += n
     for how, d, n in con.execute("SELECT how, substr(at,1,10), COUNT(*) FROM uses WHERE at >= ? GROUP BY 1,2", (start,)):
-        if d in day and how in ("recall", "push_used", "open"):
-            day[d][how] += n
+        if d in day and how in ("recall", "recall_used", "push_used", "open"):
+            day[d]["recall" if how == "recall_used" else how] += n  # older rows counted a recall when found
     for d, (prompts, pushed) in _push_days().items():
         if d in day:
             day[d]["prompts"], day[d]["pushed"] = prompts, pushed

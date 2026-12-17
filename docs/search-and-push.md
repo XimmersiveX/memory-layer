@@ -47,19 +47,22 @@ Settings: `embeddings.ollama_url`, `embeddings.keep_alive`.
 
 `recall` ranks warm facts and moments by meaning and merges in the best-matching notes, best first.
 
-Code: `server.recall`, `memory.search_and_use`, `notes.for_recall`.
+Code: `server.recall`, `memory.search_and_log`, `notes.for_recall`.
 
 **Cold memories** are left out.
 
 - `jog=true` searches only cold ones.
-- The hits that count as a use come back warm.
+- A jog's top 3 hits scoring 0.45 or more count as a use and come back warm.
 
-**A search counts as use** only for its top 3 hits scoring 0.45 or more.
+**Being found is not a use.** Each search is logged with the session it was shown to. At wrap-up the
+session names in `used` the memories it drew on; only those get a use (`recall_used`), which strengthens
+them ([design.md](design.md), strength and fading).
 
-- Each gets a use, which strengthens it ([design.md](design.md), strength and fading).
-- A poor match that only showed up isn't used.
+- An id the session wasn't shown is named in the reply and not counted.
+- Each memory counts once per session, however many wrap-ups.
+- A session never wrapped up gives none, except by opening a memory by its id.
 
-Code: `USES_PER_SEARCH`, `USE_MIN_SCORE`.
+Code: `server._count_used`, `USES_PER_SEARCH`, `USE_MIN_SCORE`.
 
 **Notes:** up to 3 (`RECALL_NOTES`), in this order:
 
@@ -190,17 +193,15 @@ refused), the hook does the push itself where the data root is, slower.
 
 ## Labels and use
 
-A push is not a use by itself.
+A push is not a use by itself. One the session drew on is named in wrap-up's `used`, like a found
+memory, and gets a `push_used` use, once per session, only if the log shows it was pushed into that session.
 
-With `feedback.mode = "on"` (off by default):
+With `feedback.mode = "on"` (off by default), push labels add how well each push fit:
 
 - The push header asks the assistant to name each push in a line.
 - Wrap-up asks for `push_labels`: each push used or not, and how well it fit. They go to
   `system/push_labels.jsonl`.
-- A push marked used gets a `push_used` use.
-- That happens once per push, and only for a memory the log shows was pushed into that session.
-
-With feedback off, pushed memories stay warm through `recall` and ordinary use.
+- A push marked used gets a `push_used` use too, unless `used` already counted it.
 
 Code: `server._save_push_labels`.
 
@@ -209,7 +210,8 @@ Code: `server._save_push_labels`.
 | Log | What it holds |
 |---|---|
 | `system/pushes.jsonl` | One line per message (fields below). |
-| `system/searches.jsonl` | Every `recall` and `moments` search, with `found: false` when nothing in the top 3 reached 0.45. |
+| `system/searches.jsonl` | Every `recall` and `moments` search: the session it was shown to, every memory it returned (`shown`), and `found: false` when nothing in the top 3 reached 0.45. |
+| `system/used.jsonl` | Each memory a wrap-up's `used` counted, with its session. |
 | `system/passage_hits.jsonl` | Each recall's transcript passages: session, turn, score and both ranks. |
 | `system/push_labels.jsonl` | Each wrap-up's labels. |
 
@@ -231,7 +233,7 @@ Before changing a cut-off, replay it on these logs (`AGENTS.md`, "Before you cal
 
 | Part | Code |
 |---|---|
-| The store | `memory_layer/memory.py`: `embed`, `search`, `search_and_use`, `latest_moments`, `use` |
+| The store | `memory_layer/memory.py`: `embed`, `search`, `search_and_log`, `latest_moments`, `use` |
 | The tools | `memory_layer/server.py`: `recall`, `moments`, `_save_push_labels` |
 | Notes | `memory_layer/notes.py`: `search`, `for_recall` |
 | What is searched, picked and shown | `memory_layer/push_hook.py` |

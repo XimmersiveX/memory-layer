@@ -222,8 +222,8 @@ When it is on:
 
 It is how the push cut-offs are tuned. For most users it is noise.
 
-**The cost of leaving it off:** a label is also how a used push counts as a use (`push_used`). With it
-off, pushed memories stay warm only through `recall` and ordinary use.
+**Leaving it off costs no strength:** a push the session drew on counts as a use through wrap-up's
+`used` either way.
 
 Setting: `feedback.mode`. More: [search-and-push.md](search-and-push.md). Code:
 `push_hook.PUSH_FEEDBACK_ASK`, `wrap_up`'s `push_labels`.

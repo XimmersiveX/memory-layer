@@ -27,7 +27,7 @@ Inside it:
 The logs in `system/`:
 
 - `pushes.jsonl`
-- `searches.jsonl`
+- `searches.jsonl`, `used.jsonl`
 - `wakes.jsonl`
 - `turns.jsonl`
 - `wrapups.jsonl`

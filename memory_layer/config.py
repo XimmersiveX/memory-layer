@@ -121,11 +121,13 @@ KIND_HALF_LIFE = {
 # this half-life and drops off the list once cold (about 5 weeks), without being marked done.
 # Coming up again in a later wrap-up counts as a use, like a memory.
 THREAD_HALF_LIFE = 15.0
-USES_PER_SEARCH = 3        # the top N results of recall / moments count as a use...
+USES_PER_SEARCH = 3        # a jog's top N results count as a use (recall's and moments' don't: wrap_up names them)...
 # ...but only if they match at least this well (when any top hit counted, "banana bread"
-# strengthened an unrelated fact at 0.40). A starting guess: the uses table now logs
-# each use's score and query, so tune it from those.
+# strengthened an unrelated fact at 0.40). Also what a search log line calls found.
 USE_MIN_SCORE = 0.45
+# Each memory a wrap-up named as used (`used`): one line per memory counted, so a second wrap-up of the
+# same session counts it no more.
+USED_LOG = SYSTEM_DIR / "used.jsonl"
 DUPLICATE_SIMILARITY = 0.92  # remember / wrap_up: a fact this close to a live fact (warm or cold) strengthens it instead
 # A stretch's facts: one this close to one the same session saved itself (a replaced one too) is that fact
 # reworded. In one review two rewordings scored 0.85 and 0.93 (the 0.93 against a fact

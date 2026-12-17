@@ -14,7 +14,7 @@ const LINK_WORDS = {
   duplicate: { out: 'A duplicate of', in: 'Has a duplicate' },
   repeats: { out: 'Repeats the lesson in', in: 'Repeated by' },
 };
-const USE_WORDS = { recall: 'found by a recall', push_used: 'pushed and used', reinforce: 'said again', jog: 'jogged from cold', open: 'opened by its id' };
+const USE_WORDS = { recall: 'found by a recall', recall_used: 'found and used', push_used: 'pushed and used', reinforce: 'said again', jog: 'jogged from cold', open: 'opened by its id' };
 
 /** "was X, now Y" in one panel: two rows, minus and plus, the changed words marked. */
 export function diffPanel(before, after, { beforeNote, afterNote, beforeHref, afterHref } = {}) {
@@ -169,7 +169,7 @@ function sessionSpan(m) {
 
 function usesSection(uses, total) {
   if (!uses.length) {
-    return section('Uses', null, h('p', { class: 'quiet', text: 'Nothing has used this memory yet. A use is a recall that found it, or a push a session then used; reading it here is not one.' }));
+    return section('Uses', null, h('p', { class: 'quiet', text: 'Nothing has used this memory yet. A use is a search or a push that showed it to a session which then drew on it; reading it here is not one.' }));
   }
   const FIRST = 8;
   const body = h('tbody');

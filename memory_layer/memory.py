@@ -90,7 +90,7 @@ CREATE TABLE IF NOT EXISTS links (
 CREATE TABLE IF NOT EXISTS uses (
     memory_id TEXT NOT NULL,
     at        TEXT NOT NULL,
-    how       TEXT NOT NULL,               -- recall / reinforce / jog / push_used / open
+    how       TEXT NOT NULL,               -- recall_used / push_used / reinforce / jog / open (recall: older rows, from when being found counted)
     score     REAL,                        -- similarity that made it a use (NULL in older rows)
     query     TEXT                         -- recall / jog: the search text (NULL in older rows)
 );
@@ -896,31 +896,34 @@ def latest_moments(con, *, since=None, source="", project="", limit=3) -> list[s
     return rows[:limit]
 
 
-def search_and_use(con, query: str, *, kinds=("fact", "moment"), limit=5, jog=False, match=None,
-                   at=None, vector=None) -> list[tuple[float, sqlite3.Row]]:
-    """search(), then count the top USES_PER_SEARCH results as a use ('recall' or 'jog'),
-    leaving out any that score under USE_MIN_SCORE: search always returns its top hits, and
-    a poor match that merely showed up was not used. Each use logs its score and the query.
+def search_and_log(con, query: str, *, kinds=("fact", "moment"), limit=5, jog=False, match=None,
+                   at=None, vector=None, session: str = "") -> list[tuple[float, sqlite3.Row]]:
+    """search(), logged with the session it was shown to. Being found is not a use: on a replay only
+    23-41% of found memories were used, so the session names what it used at wrap-up (`wrap_up(used=)`,
+    'recall_used'). A jog is the exception: it exists to warm cold memory, so its top USES_PER_SEARCH
+    count as a use at once ('jog'), leaving out any under USE_MIN_SCORE.
 
-    The rows returned show each memory as it was found, before the boost.
+    The rows returned show each memory as it was found, before any boost.
     """
     at = at or now()
     hits = search(con, query, kinds=kinds, limit=limit, jog=jog, match=match, at=at, vector=vector)
-    used = 0
-    for score, r in hits[:USES_PER_SEARCH]:
-        if score >= USE_MIN_SCORE:
-            use(con, r["id"], "jog" if jog else "recall", at=at, score=score, query=query)
-            used += 1
-    _log_search(query, kinds=kinds, jog=jog, filtered=match is not None, hits=hits, used=used, at=at)
+    close = [(s, r) for s, r in hits[:USES_PER_SEARCH] if s >= USE_MIN_SCORE]
+    if jog:
+        for score, r in close:
+            use(con, r["id"], "jog", at=at, score=score, query=query)
+    _log_search(query, kinds=kinds, jog=jog, filtered=match is not None, hits=hits, found=bool(close),
+                used=len(close) if jog else 0, at=at, session=session)
     return hits
 
 
-def _log_search(query, *, kinds, jog, filtered, hits, used, at) -> None:
-    """One line in SEARCH_LOG per search. found=False is a search where nothing reached
-    USE_MIN_SCORE: the misses the uses table can't show. Never fails a search."""
+def _log_search(query, *, kinds, jog, filtered, hits, found, used, at, session="") -> None:
+    """One line in SEARCH_LOG per search. found=False is a search where nothing in the top USES_PER_SEARCH
+    reached USE_MIN_SCORE: the misses the uses table can't show. `shown` holds every memory the search
+    returned, so a wrap-up's `used` can be checked against what its session saw. Never fails a search."""
     entry = {"at": at, "query": query, "kinds": list(kinds), "jog": jog, "filtered": filtered,
-             "found": used > 0, "used": used,
-             "top": [{"id": r["id"], "kind": r["kind"], "score": round(s, 3)} for s, r in hits[:5]]}
+             "found": found, "used": used, "session": session,
+             "top": [{"id": r["id"], "kind": r["kind"], "score": round(s, 3)} for s, r in hits[:5]],
+             "shown": [r["id"] for _, r in hits]}
     try:
         with open(SEARCH_LOG, "a", encoding="utf-8") as f:
             f.write(json.dumps(entry, ensure_ascii=False) + "\n")

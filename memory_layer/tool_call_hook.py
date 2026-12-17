@@ -1,7 +1,8 @@
 """Claude Code PreToolUse hook: tell the memory server which session is calling it.
 
-Registered by the plugin (hooks/hooks.json) for PreToolUse, matched to memory-layer's `wrap_up`, `remember`
-and `recall` only (recall too, so it can mark memories just pushed into the same session).
+Registered by the plugin (hooks/hooks.json) for PreToolUse, matched to memory-layer's `wrap_up`, `remember`,
+`recall` and `moments` only (recall too, so it can mark memories just pushed into the same session; recall and
+moments so their search log names the session a wrap-up's `used` is checked against).
 Claude Code runs it and waits for it before the call reaches the server, so the note is on disk when
 the server looks: no race.
 
@@ -35,13 +36,13 @@ from memory_layer.data_root import missing, off, system  # noqa: E402  (standard
 
 SYSTEM = system()
 HANDOFF = SYSTEM / "handoff"
-KEY_FIELD = {"wrap_up": "title", "remember": "text", "recall": "query"}
+KEY_FIELD = {"wrap_up": "title", "remember": "text", "recall": "query", "moments": "query"}
 TAIL_BYTES = 2_000_000  # kept here, not in config.py: this hook is standard library only
 NOTE_TIMEOUT = 3  # seconds for /note; Claude Code holds the tool call until the hook is done
 
 
 def tool_of(name: str) -> str | None:
-    """'wrap_up', 'remember' or 'recall' for memory-layer's tools, else None."""
+    """'wrap_up', 'remember', 'recall' or 'moments' for memory-layer's tools, else None."""
     if "memory-layer" not in name:
         return None
     return next((t for t in KEY_FIELD if name.endswith("__" + t)), None)

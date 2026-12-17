@@ -50,6 +50,9 @@ new part read as its own stretch; a later wrap-up covers everything since the la
   something learned about working well with the user, a thread to return to. Usually empty. Be honest;
   never invent feelings to fill it; `meaningful=true` rarely.
 - **model:** your own model id, if you know it.
+- **used:** ids of the memories `recall`, `moments` or a push showed you that you actually drew on:
+  stated, relied on or acted on. Not ones that only came up. Only these get stronger, so a memory that
+  merely matched fades as it should. Empty if none.
 - **push_labels:** only when a push header asked for them (feedback mode, off by default): one per
   pushed memory, the unhelpful ones most of all, as the tool's description says.
 

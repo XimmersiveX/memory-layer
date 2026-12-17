@@ -229,9 +229,14 @@ def main() -> int:
     r.append(check("the hook exits 0, prints nothing, and leaves one note",
                    hooked.returncode == 0 and hooked.stdout == "" and [p.name for p in handoff.glob("*.json")]
                    == ["wrap_up-toolu_1.json"], f"{hooked.returncode} {hooked.stdout!r} {list(handoff.glob('*'))}"))
-    run_hook({"session_id": "s-hook", "transcript_path": str(hook_t), "tool_name": "mcp__memory-layer__moments",
+    run_hook({"session_id": "s-hook", "transcript_path": str(hook_t), "tool_name": "mcp__memory-layer__threads",
               "tool_input": {"query": "x"}, "tool_use_id": "toolu_2"})
-    r.append(check("another tool leaves no note", not list(handoff.glob("moments-*"))))
+    r.append(check("another tool leaves no note", not list(handoff.glob("threads-*"))))
+    run_hook({"session_id": "s-hook", "transcript_path": str(hook_t), "tool_name": "mcp__memory-layer__moments",
+              "tool_input": {"query": "porch  steps"}, "tool_use_id": "toolu_6"})
+    r.append(check("a moments search leaves a note keyed by its query (its search log names the session)",
+                   (handoff / "moments-toolu_6.json").exists()
+                   and json.loads((handoff / "moments-toolu_6.json").read_text(encoding="utf-8"))["key"] == "porch steps"))
     run_hook({"session_id": "s-hook", "transcript_path": str(hook_t), "tool_name": "mcp__memory-layer__recall",
               "tool_input": {"query": "garden  plans"}, "tool_use_id": "toolu_4"})
     nr = take_hook_note("recall", "garden plans", handoff)
@@ -298,7 +303,7 @@ def main() -> int:
                    f"{archived.returncode} {archived.stderr[-200:]}"))
     calls_log = [json.loads(x) for x in (TEST_DATA / "system" / "hook_calls.jsonl").read_text(encoding="utf-8").splitlines()]
     r.append(check("every hook call is logged with the fields Claude Code sent",
-                   len(calls_log) == 6 and "tool_use_id" in calls_log[0]["fields"] and calls_log[1]["tool"] is None,
+                   len(calls_log) == 7 and "tool_use_id" in calls_log[0]["fields"] and calls_log[1]["tool"] is None,
                    str(calls_log)))
     off_src = live / "C--dev-hooked" / "s-off.jsonl"
     off_src.write_text('{"type": "user"}\n', encoding="utf-8")
@@ -312,7 +317,7 @@ def main() -> int:
     r.append(check("MEMORY_LAYER_OFF=1: every hook exits quietly, archives and logs nothing",
                    all(p.returncode == 0 and not p.stdout for p in off_runs) and not (dest / "s-off.jsonl").exists()
                    and not (TEST_DATA / "state" / "memory-layer" / "turns" / "s-off.json").exists()
-                   and len(calls_after) == 6, str([(p.returncode, p.stdout[:80], p.stderr[-200:]) for p in off_runs])))
+                   and len(calls_after) == len(calls_log), str([(p.returncode, p.stdout[:80], p.stderr[-200:]) for p in off_runs])))
 
     shutil.rmtree(TEST_DATA, ignore_errors=True)
     print(f"\n{sum(r)}/{len(r)} passed")

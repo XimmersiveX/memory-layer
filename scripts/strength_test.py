@@ -174,29 +174,27 @@ def part_b(con) -> list[bool]:
                                       summary="Jack set up drip irrigation for his raised garden beds.")
     now = day(220)  # old (normal fact, key moment) are cold by now; day-200 ones are warm
     # The query has to match the warm garden memories too: with the search instruction
-    # "garden shed colour" scores them under the use floor, so none would count as uses.
+    # "garden shed colour" scores them under the use floor, so the log wouldn't call them found.
 
-    hits = [h[1]["id"] for h in memory.search_and_use(con, "Jack's garden and garden shed", at=now)]
+    hits = [h[1]["id"] for h in memory.search_and_log(con, "Jack's garden and garden shed", at=now, session="s-a")]
     r.append(check("cold fact left out of recall", old_fact not in hits))
     r.append(check("cold moment left out of recall", old_moment not in hits))
-    used = {row[0] for row in con.execute("SELECT memory_id FROM uses WHERE how='recall' AND at=?", (now,))}
-    r.append(check("recall counts its top 3 as uses, no more", len(hits) == 5 and used == set(hits[:3]),
-                   f"{len(hits)} hits, {len(used)} uses"))
-    logged = con.execute("SELECT score, query FROM uses WHERE how='recall' AND at=?", (now,)).fetchall()
-    r.append(check("each use logs its score and query",
-                   all(row[0] >= memory.USE_MIN_SCORE and row[1] == "Jack's garden and garden shed" for row in logged)))
+    garden_hits = hits
+    n = con.execute("SELECT COUNT(*) FROM uses WHERE at=?", (now,)).fetchone()[0]
+    r.append(check("being found is not a use (a wrap-up names what was used)", len(hits) == 5 and n == 0,
+                   f"{len(hits)} hits, {n} uses"))
 
     # A search that matches nothing well still returns its top hits, but they are not uses.
-    off = memory.search_and_use(con, "recipe for banana bread", at=day(220.5))
+    off = memory.search_and_log(con, "recipe for banana bread", at=day(220.5))
     n = con.execute("SELECT COUNT(*) FROM uses WHERE at=?", (day(220.5),)).fetchone()[0]
     r.append(check("poor matches are returned but not counted as uses",
                    len(off) > 0 and off[0][0] < memory.USE_MIN_SCORE and n == 0,
                    f"best score {off[0][0]:.2f}, {n} uses"))
 
-    m = [h[1]["id"] for h in memory.search_and_use(con, "painting the shed", kinds=("moment",), at=now)]
+    m = [h[1]["id"] for h in memory.search_and_log(con, "painting the shed", kinds=("moment",), at=now)]
     r.append(check("moments leaves cold moments out", m == [new_moment]))
 
-    jog = [h[1]["id"] for h in memory.search_and_use(con, "garden shed colour", jog=True, at=now)]
+    jog = [h[1]["id"] for h in memory.search_and_log(con, "garden shed colour", jog=True, at=now)]
     r.append(check("jog finds the cold fact", old_fact in jog[:3]))
     r.append(check("jog finds the cold moment", old_moment in jog[:3]))
     r.append(check("jog logs 'jog' uses", con.execute("SELECT COUNT(*) FROM uses WHERE how='jog'").fetchone()[0] == len(jog[:3])))
@@ -243,7 +241,11 @@ def part_b(con) -> list[bool]:
     r.append(check("search log marks a search that found nothing",
                    len(bread) == 1 and not bread[0]["found"] and bread[0]["used"] == 0 and bool(bread[0]["top"])))
     r.append(check("search log marks a search that found something",
-                   len(garden) == 1 and garden[0]["found"] and garden[0]["used"] == 3))
+                   len(garden) == 1 and garden[0]["found"] and garden[0]["used"] == 0))
+    r.append(check("search log names the session and every memory shown",
+                   garden[0]["session"] == "s-a" and garden[0]["shown"] == garden_hits))
+    jogged = [e for e in log if e["query"] == "garden shed colour"]
+    r.append(check("search log counts a jog's uses", len(jogged) == 1 and jogged[0]["used"] == len(jog[:3])))
 
     # Shadow push (build C point 0): logs what it would push, pushes nothing, logs no uses.
     push_log = TEST_DATA / "system" / "pushes.jsonl"

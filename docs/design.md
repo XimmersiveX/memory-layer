@@ -392,11 +392,16 @@ By tier:
 
 ### What counts as a use
 
-- Being in the top 3 of a `recall` or `moments` search with a score of 0.45 or more.
+- Being drawn on in a session that a search or a push showed it to: the session names it in `wrap_up`'s
+  `used` (`recall_used`, `push_used`).
+- Opening it by its id (`moments` with an id).
 - A new fact restating it (a near-duplicate).
-- A push labelled as used in feedback mode.
+- A jog that finds it.
 
-A push alone is not a use.
+Being found alone is not a use, nor is a push: on a replay of our own sessions only about a quarter to
+two fifths of what recall found was then drawn on. The session that had the memory in front of it is the
+one that knows; nearly every recall falls in a stretch that is then wrapped up, which the worker never
+reads again, so the naming is wrap-up's.
 
 ### Cold and superseded
 

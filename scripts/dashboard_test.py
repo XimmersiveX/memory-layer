@@ -99,7 +99,7 @@ put(F_SRC, "fact", "Paint the gate in spring.", who="both", status="planned", st
     source_id=M1, model=None)
 put(F_EVIL, "fact", EVIL, who="claude", status="lesson", strength=0.7, last_used=ago(3), source_id=M1)
 con.execute("INSERT INTO links (a, b, kind, reason, created) VALUES (?,?,?,?,?)", (F_LIVE, F_OLD, "corrects", "measured", ago(2)))
-for i, how in enumerate(("recall", "recall", "push_used")):
+for i, how in enumerate(("recall", "recall_used", "push_used")):
     con.execute("INSERT INTO uses (memory_id, at, how, score, query) VALUES (?,?,?,?,?)", (F_LIVE, ago(3 - i), how, 0.7, "gate wood"))
 con.execute("INSERT INTO uses (memory_id, at, how, score, query) VALUES (?,?,?,?,?)", (M1, ago(1), "open", None, M1[:8]))
 con.execute("INSERT INTO threads (id, text, project, status, origin, opened, strength, last_used, half_life, embedding, updated)"

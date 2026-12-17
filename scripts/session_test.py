@@ -232,6 +232,33 @@ check("...each linked as a rewrite, the wrap-up dated from the first", con.execu
       and memory.get(con, w)["created"] == memory.get(con, i1)["created"])
 check("...an edited moment is never taken over", sorted(live) == sorted([w, i3]), str(live))
 
+# Strength from use (docs/design.md, "What counts as a use"): a wrap-up's `used` counts only what a search or a
+# push showed that session, once per session; a push label counts nothing `used` already counted.
+f_found = memory.add_fact(con, "Jack's porch steps are cedar.", who="user", status="stated")
+f_push = memory.add_fact(con, "Jack wants a handrail on the porch.", who="user", status="planned")
+f_other = memory.add_fact(con, "Jack's shed is green.", who="user", status="stated")
+memory.SEARCH_LOG.write_text(json.dumps({"query": "porch", "session": "s-u", "shown": [f_found]}) + "\n"
+                             + json.dumps({"query": "shed", "session": "s-x", "shown": [f_other]}) + "\n", encoding="utf-8")
+server.PUSH_LOG.write_text(json.dumps({"session_id": "s-u", "mode": "on", "would_push": [f_push]}) + "\n", encoding="utf-8")
+
+
+def uses_of(mid):
+    return [r[0] for r in con.execute("SELECT how FROM uses WHERE memory_id=?", (mid,))]
+
+
+out = server._count_used(con, [f_found[:8], f_push[:8], f_other[:8], "zzzzzzzz", f_found[:8]], {"session_id": "s-u"})
+check("used: a found memory counts as recall_used, a pushed one as push_used",
+      uses_of(f_found) == ["recall_used"] and uses_of(f_push) == ["push_used"], out)
+check("...one shown only to another session, or no memory, is named and not counted",
+      uses_of(f_other) == [] and f"{f_other[:8]}: not shown in this session" in out and "zzzzzzzz: no memory" in out, out)
+out2 = server._count_used(con, [f_found[:8], f_push[:8]], {"session_id": "s-u"})
+check("...a second wrap-up of the session counts them no more",
+      uses_of(f_found) == ["recall_used"] and uses_of(f_push) == ["push_used"] and "0 found and 0 pushed" in out2, out2)
+server._save_push_labels(con, [server.PushLabel(id=f_push[:8], used=True)], {"session_id": "s-u"}, "s-u", "")
+check("...nor does a push label after it", uses_of(f_push) == ["push_used"], str(uses_of(f_push)))
+check("...without the session's id nothing is counted",
+      "not counted" in server._count_used(con, [f_found[:8]], None) and uses_of(f_found) == ["recall_used"])
+
 # 5. The SessionEnd record (the copy's last record is `ended`).
 from memory_layer import ingest as ing  # noqa: E402
 import importlib  # noqa: E402

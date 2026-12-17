@@ -26,7 +26,7 @@ from pydantic import BaseModel
 from memory_layer import memory, notes, passages as passages_mod, settings as settings_mod, transcript, transcript_index, turns
 from memory_layer.config import (CLAUDE_PROJECTS, CLIENT, HANDOFF_DIR, PUSH_LABEL_LOG, PUSH_LOG, WRAP_UP_LOG,
                                  WRAP_UP_LOOKUP_MINUTES, WRAP_UP_RECHECK_SECONDS, WRAP_UP_REPLY,
-                                 WRAP_UP_RETRY_SECONDS)
+                                 WRAP_UP_RETRY_SECONDS, SEARCH_LOG, USED_LOG)
 from memory_layer.config import FEEDBACK, PASSAGE_MAX, PUSH_LOG_TAIL, RECALL_NOTE_MINUTES, STRETCH_GAP_MINUTES, for_user  # noqa: E402
 from memory_layer.config import KIND_HALF_LIFE, MEANINGFUL_HALF_LIFE  # noqa: E402
 from memory_layer.config import WAKE_MAX_CHARS, WAKE_RULES_NOTE, WAKE_RULES_WARN_CHARS  # noqa: E402
@@ -316,7 +316,8 @@ async def recall(query: str, limit: int = 5, jog: bool = False, library: bool = 
         pushed = (in_context(here, memory.now(), found.get("compacted"))
                   if found and not jog and not found.get("agent_id") else set())
         vector = memory.embed(query, query=True)
-        hits = memory.search_and_use(con, query, limit=limit + len(pushed), jog=jog, vector=vector)
+        hits = memory.search_and_log(con, query, limit=limit + len(pushed), jog=jog, vector=vector,
+                                     session="" if found and found.get("agent_id") else here)
         found = any(s >= memory.USE_MIN_SCORE for s, _ in hits)
         note_hits = notes.for_recall(con, query, vector=vector, jog=jog, memory_found=found, library=library,
                                      project=project, kind=kind,
@@ -377,7 +378,7 @@ def _open_moment(con, ref: str) -> str:
 
 @server.tool()
 async def moments(query: str = "", limit: int = 3, since: str = "", source: str = "", project: str = "",
-                  id: str = "") -> str:
+                  id: str = "", ctx: Context | None = None) -> str:
     """Summaries of past sessions (Claude Code sessions, plus chat-tab chats from older
     versions): title, date and time, summary, decisions and open items.
     - With an id: open exactly that one: a moment's id from `recall` or a push, a fact's id (opens the
@@ -393,6 +394,9 @@ async def moments(query: str = "", limit: int = 3, since: str = "", source: str 
     find cold ones with `recall` and jog=true. For the exact words of a session, `passages` with its id."""
 
     def work(con):
+        # The PreToolUse note names the session for the search log (a wrap-up's `used` is checked against it);
+        # taken for an open by id too, so none is left behind.
+        found = _take_note("moments", query, ctx, RECALL_NOTE_MINUTES) if query.strip() else None
         if id.strip():
             return _open_moment(con, id)
         try:
@@ -406,7 +410,8 @@ async def moments(query: str = "", limit: int = 3, since: str = "", source: str 
             rows = memory.latest_moments(con, since=since_at, source=source, project=project, limit=n)
             return "\n\n".join(memory.format_moment(r) for r in rows) or "No sessions match those filters."
         match = memory.moment_filter(since=since_at, source=source, project=project)
-        hits = memory.search_and_use(con, query, kinds=("moment",), limit=n, match=match)
+        here = found["session_id"] if found and not found.get("agent_id") else ""
+        hits = memory.search_and_log(con, query, kinds=("moment",), limit=n, match=match, session=here)
         if not hits:
             return "No matching sessions." if (since or source or project) else "No past sessions stored yet."
         return "\n\n".join([*(memory.format_moment(r, s) for s, r in hits), memory.PASSAGES_HINT])
@@ -637,6 +642,7 @@ async def wrap_up(
     next_session: str = "",
     model: str = "",
     push_labels: list[PushLabel] | None = None,
+    used: list[str] | None = None,
     ctx: Context | None = None,
 ) -> str:
     """Save THIS conversation as a moment, with its lasting facts, open threads and the note the
@@ -666,7 +672,9 @@ async def wrap_up(
     - model: your own model id (e.g. claude-opus-5-5) if known; Claude Code's transcript wins if it says.
     - push_labels: only when the push header asked for labels: one per memory pushed into this session
       (the lines under "Memory-layer pushed these memories", each with an id): {id, used (your reply drew
-      on it), fit ('fits', 'partly', 'no'), stale (it was out of date and got corrected), note}. Label them all."""
+      on it), fit ('fits', 'partly', 'no'), stale (it was out of date and got corrected), note}. Label them all.
+    - used: ids of the memories `recall`, `moments` or a push showed this session that you actually drew on
+      (stated, relied on, acted on); not ones that were merely found. Only these get stronger. Empty if none."""
     # Where it came from.
     # Code if this session's transcript holds the call, or if the Code tab started this server.
     # The PreToolUse hook's note comes first: it was written before this call reached the server.
@@ -761,13 +769,14 @@ async def wrap_up(
             threads_out += ("\nOpen threads close to this session (same topic, not necessarily done). If this "
                             "conversation finished one, close it with `threads` done=[id] and tell the user; "
                             "leave the rest:\n" + "\n".join(memory.format_thread(r) for _, r in near))
+        used_out = _count_used(con, used or [], found)
         labels_out = _save_push_labels(con, push_labels or [], found, session_id, writer[0])
         wake_out = "\nWake note updated." if memory.write_wake(con) else "\nWake note not updated (see server log)."
         if not found:
             threading.Thread(target=_recheck, args=(mid, title, session_id), daemon=True).start()
         covered_out = (f"\nIt covers {covered} earlier stretch moment(s) of this session the worker wrote; they "
                        "stay, linked.") if covered else ""
-        return f"{WRAP_UP_REPLY} '{title.strip()}'.{where_out}{covered_out}\n{facts_out}{kept_out}{decisions_out}{threads_out}{labels_out}{wake_out}"
+        return f"{WRAP_UP_REPLY} '{title.strip()}'.{where_out}{covered_out}\n{facts_out}{kept_out}{decisions_out}{threads_out}{used_out}{labels_out}{wake_out}"
 
     return await _run(work)
 
@@ -818,6 +827,7 @@ def _save_push_labels(con, labels, found, moment_session: str, writer: str) -> s
     # Counted once per push (a session that wraps up twice labels its earlier pushes again), and only once
     # the labels are on disk, since they are the record of what was counted.
     counted = {e["memory_id"] for e in lines if e["used"] and e["pushed_here"]} - _counted_before(code_session)
+    counted -= _used_before(code_session)
     if lines:
         try:
             with PUSH_LABEL_LOG.open("a", encoding="utf-8") as f:
@@ -837,6 +847,74 @@ def _save_push_labels(con, labels, found, moment_session: str, writer: str) -> s
     if missing:
         out += f" Pushed here but not labelled: {', '.join(missing)}."
     return out
+
+
+def _session_shown(code_session: str) -> set[str]:
+    """Ids of the memories a recall or moments search showed this Code session (the search log)."""
+    out = set()
+    for e in _log_lines(SEARCH_LOG, code_session):
+        if e.get("session") == code_session:
+            out.update(e.get("shown") or [])
+    return out
+
+
+def _used_before(code_session: str) -> set[str]:
+    """Memories an earlier wrap-up of this Code session named in `used` (and so counted)."""
+    return {e.get("memory_id") for e in _log_lines(USED_LOG, code_session) if e.get("session") == code_session}
+
+
+def _log_lines(path, code_session: str) -> list[dict]:
+    """The lines of a JSONL log that mention this session, parsed ([] if none or no log)."""
+    if not code_session or not path.exists():
+        return []
+    out = []
+    for line in path.read_text(encoding="utf-8", errors="replace").splitlines():
+        if code_session in line:
+            try:
+                out.append(json.loads(line))
+            except json.JSONDecodeError:
+                continue
+    return out
+
+
+def _count_used(con, refs, found) -> str:
+    """Count the memories this session says it drew on as a use: `recall_used` for one a search showed it,
+    `push_used` for one a push brought; each once per session (a second wrap-up, or a push label, counts it
+    no more). An id the session wasn't shown is named and not counted: only what was in front of it can have
+    helped. Logged in USED_LOG before counting, since that is the record of what was counted."""
+    refs = [r.strip() for r in refs if r.strip()]
+    if not refs:
+        return ""
+    code_session = found["session_id"] if found else ""
+    if not code_session:
+        return "\nUsed: not counted, this session's id wasn't found, so what it was shown can't be checked."
+    shown, pushed = _session_shown(code_session), set(_session_pushes(code_session))
+    before = _used_before(code_session) | _counted_before(code_session)
+    counts, problems, lines = {"recall_used": 0, "push_used": 0}, [], []
+    for ref in dict.fromkeys(refs):
+        row = memory._by_prefix(con, "memories", ref.lower())  # literal prefix, not LIKE
+        if len(row) != 1:
+            problems.append(f"{ref}: {'no memory' if not row else 'ambiguous'} with that id")
+            continue
+        mid = row[0]["id"]
+        how = "recall_used" if mid in shown else "push_used" if mid in pushed else ""
+        if not how:
+            problems.append(f"{ref}: not shown in this session")
+        elif mid not in before:
+            lines.append({"at": memory.now(), "session": code_session, "memory_id": mid, "how": how})
+            before.add(mid)
+    if lines:
+        try:
+            with USED_LOG.open("a", encoding="utf-8") as f:
+                for e in lines:
+                    f.write(json.dumps(e) + "\n")
+        except OSError as e:
+            return f"\nUsed: NOT counted: {e}"
+    for e in lines:
+        memory.use(con, e["memory_id"], e["how"])
+        counts[e["how"]] += 1
+    out = f"\nUsed: {counts['recall_used']} found and {counts['push_used']} pushed memories counted as uses."
+    return out + (" Not counted: " + "; ".join(problems) + "." if problems else "")
 
 
 def _counted_before(code_session: str) -> set[str]:
