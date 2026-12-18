@@ -158,6 +158,21 @@ check("a repeat sharing a lesson with an open fix thread joins it",
       and uses(fix[0]["id"]) == uses_before + 1, str([t["text"] for t in fix_threads()]))
 memory.undo_change(con, joined["id"], note="test")
 check("undoing a join leaves the thread open", [t["id"] for t in fix_threads()] == [fix[0]["id"]])
+# A repeat whose lessons meet the open thread only through a group whose own thread was dropped as a
+# duplicate still joins it (one hop through earlier repeats).
+m1, _ = save(con, "I passed on a subagent's diagnosis as fact and proposed a build before checking it.", "s-11")
+m2, _ = save(con, "I repeated a hand-over's cause for a failure without reading the log myself.", "s-12")
+m3, _ = save(con, "I recommended a fix from a model's finding I hadn't checked against the code.", "s-13")
+repeats.run(con, since, ask=ask_with([{"lessons": [short(m1), short(m2)], "mistake": "passed on a finding unchecked"}]))
+side = [t for t in fix_threads() if t["id"] != fix[0]["id"]]
+check("a group sharing no lesson opens its own thread", len(side) == 1, str([t["text"] for t in fix_threads()]))
+memory.close_thread(con, side[0]["id"], "dropped", note="duplicate")
+repeats.run(con, since, ask=ask_with([{"lessons": [short(m2), short(g)], "mistake": "trusted a hand-over's cause"}]))
+repeats.run(con, since, ask=ask_with([{"lessons": [short(m1), short(m3)], "mistake": "recommended from a finding"}]))
+check("a repeat meeting the open thread only through a dropped duplicate joins it",
+      [t["id"] for t in fix_threads()] == [fix[0]["id"]]
+      and {"fix_thread": fix[0]["id"]} in json.loads(last_repeat_change()["undo"]),
+      str([t["text"] for t in fix_threads()]))
 memory.close_thread(con, fix[0]["id"], "done", note="a check-memory line in the rules note")
 k, _ = save(con, "I told Jack his tool had no export from training knowledge; memory had the export notes.", "s-10")
 repeats.run(con, since, ask=ask_with([{"lessons": [short(k), short(e)], "mistake": "answered without recall"}]))

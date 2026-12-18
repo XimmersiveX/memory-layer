@@ -10,7 +10,7 @@ So once a night, if lessons were saved since the last check, one Claude call rea
 against all live lessons and names the groups that are the same mistake made again in another session.
 Each group is linked at once as repeats, logged and undoable (memory.apply_now, docs/changes.md), and a
 thread asks a live session to put a stronger fix in place: one thread per mistake, joined by later repeats
-of the same lessons, and saying so when an earlier fix didn't hold (memory._repeat_thread). Groups already linked, or linked and undone,
+of the same lessons (or lessons one earlier repeat away), and saying so when an earlier fix didn't hold (memory._repeat_thread). Groups already linked, or linked and undone,
 aren't linked again. The first
 run reads every lesson as new (there is no earlier check), so it also finds the repeats from before.
 """

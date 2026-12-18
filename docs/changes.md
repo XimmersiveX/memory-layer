@@ -161,6 +161,10 @@ of the 12 items the next wrap-ups had dropped.
 - One mistake, one thread: a repeat that shares a lesson with an open fix thread joins it (one more use)
   instead of opening another, however the mistake is worded that night. The change log knows each fix
   thread's lessons: a repeat's undo steps name the thread it opened (`drop_thread`) or joined (`fix_thread`).
+- Shared means one hop too: a lesson of an earlier repeat group that shares a lesson with this one counts.
+  A group whose own thread was dropped as a duplicate still bridges to the open one. Replayed on all 20
+  repeats so far, this changed two (both the same mistake as the thread they would join) and merged none
+  that differ.
 - A fix that didn't hold: when the thread for the same lessons was closed as done, the new one quotes the
   date and the closing note and asks for a stronger kind of fix than that one.
 - The fix itself (a line in the rules note, a project's `AGENTS.md`, a guard) is made by a live session,

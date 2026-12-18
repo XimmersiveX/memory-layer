@@ -1620,15 +1620,21 @@ def apply_now(con, kind: str, action: dict, *, why: str, source: str, model=None
 
 
 def _fix_threads(con, lessons) -> list[tuple]:
-    """The fix threads earlier repeats opened or joined that share a lesson with `lessons`, from the change
-    log: [(thread row, how many lessons shared)]. A repeat change names its thread in its undo steps
-    (`drop_thread` when it opened it, `fix_thread` when it joined it); an undone change counts no more."""
-    want, per = set(lessons), {}
+    """The fix threads earlier repeats opened or joined that share a lesson with `lessons`, or with an
+    earlier repeat group that shares one with them, from the change log: [(thread row, how many lessons
+    shared)]. The one hop bridges a group whose own thread was dropped as a duplicate: its lessons may meet
+    the open thread's only through it. A repeat change names its thread in its undo steps (`drop_thread`
+    when it opened it, `fix_thread` when it joined it); an undone change counts no more."""
+    groups, per = [], {}
     for r in con.execute("SELECT r.payload, c.undo FROM changes c JOIN review r ON r.id = c.review_id "
                          "WHERE r.kind = 'repeat' AND c.undone IS NULL"):
+        ids = set(json.loads(r["payload"]).get("lessons") or [])
+        groups.append(ids)
         for tid in (s.get("drop_thread") or s.get("fix_thread") for s in json.loads(r["undo"] or "[]")):
             if tid:
-                per.setdefault(tid, set()).update(json.loads(r["payload"]).get("lessons") or [])
+                per.setdefault(tid, set()).update(ids)
+    want = set(lessons)
+    want = want.union(*(g for g in groups if g & want))
     out = []
     for tid, ids in per.items():
         t = get_thread(con, tid)
