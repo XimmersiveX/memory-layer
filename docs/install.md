@@ -19,8 +19,8 @@ Claude Code has two jobs here:
 - It is the client.
 - The worker and the night run write through `claude -p`, so they use your Claude plan.
 
-What that costs: on the one machine this runs on, an ordinary working day is about 15 model calls and
-120,000 tokens read. Each morning's wake note gives the count ([daily-use.md](daily-use.md#what-it-costs)).
+What that costs: on the one machine this runs on, an ordinary working day is about 10 model calls and
+80,000 tokens read. Each morning's wake note gives the count ([daily-use.md](daily-use.md#what-it-costs)).
 
 ## What the installer does
 

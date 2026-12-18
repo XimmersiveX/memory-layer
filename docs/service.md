@@ -315,7 +315,7 @@ The service keeps the index current, on one thread:
 
 - After each `/turns` append, that session's newly finished turns are indexed.
 - At start, every session whose copy grew since is caught up.
-- The first build embeds every session: about 9 minutes for 425 sessions, measured. Searches meanwhile see
+- The first build embeds every session: about 8 minutes for 425 sessions, measured. Searches meanwhile see
   what is done.
 - Another embedding model empties the index and builds it again.
 
@@ -325,7 +325,7 @@ Log: `system/transcript_index.jsonl` (catch-ups and errors).
 
 - Readers keep the vectors in memory and read only rows added since.
 - A rebuilt index (a new id in its `meta` table) makes them start over.
-- The cost is about 4 KB per piece: 68 MB for 16,546 pieces after five weeks.
+- The cost is 4 KB per piece (1,024 floats): 72 MB for 17,695 pieces from 474 sessions.
 
 ### Rebuilding
 

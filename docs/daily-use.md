@@ -228,7 +228,7 @@ A moment keeps the gist. The session's transcript keeps every word.
 
 **The index behind this** is the service's, in `cache/transcript_index.db`:
 
-- It is built at the service's first start. That takes about 9 minutes for a few hundred sessions, and
+- It is built at the service's first start. That takes about 8 minutes for a few hundred sessions, and
   recall works meanwhile.
 - It is then kept current as sessions arrive. A session's newest turn is found once the next one starts or
   the session ends.
@@ -434,10 +434,10 @@ Embeddings are local and free. The writing is not.
 
 **How much.** On the one machine this runs on:
 
-- An ordinary working day is about 15 calls, with 120,000 tokens read (cache reads and writes included)
-  and 15,000 written.
+- An ordinary working day is about 10 calls, with 80,000 tokens read (cache reads and writes included)
+  and 13,000 written.
 - A quiet day is 3 calls.
-- A long day is 26 calls.
+- A long day is 26 calls. The heaviest days read 300,000 to 420,000 tokens.
 
 **Where to see it.**
 

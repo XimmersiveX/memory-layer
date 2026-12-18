@@ -85,7 +85,7 @@ with its fix. Then it builds its own venv, pulls the embedding model, creates yo
 units, and installs the Claude Code plugin. Open a new Claude Code session and it is there.
 
 The worker and the night run use your Claude plan: on the machine this runs on, an ordinary working day is
-about 15 model calls and 120,000 tokens read. Details, re-running and removing: [docs/install.md](docs/install.md).
+about 10 model calls and 80,000 tokens read. Details, re-running and removing: [docs/install.md](docs/install.md).
 
 ## What Claude gets
 
