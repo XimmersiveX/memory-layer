@@ -11,6 +11,10 @@ what was decided and what is still open, and your preferences across projects. I
 that matter, as you work. It runs locally (SQLite, embeddings through Ollama) and does its writing on the
 Claude plan you already have: no API key, no hosted service.
 
+It treats memory as something that ages, not a pile of vectors: every memory is dated and says who said it,
+fades when unused, keeps its old version when corrected, and every change memory makes on its own can be
+undone. Each behaviour change is measured on real sessions before it ships.
+
 ## What it looks like
 
 A session that opens in a project folder starts with a **wake note**: the last session there, what it left
@@ -62,8 +66,18 @@ around each left out. Nobody had to save anything: a session is captured as it g
 - **It forgets on purpose.** A memory nobody uses grows weaker and drops out of search; using it brings it
   back. Old noise fades instead of piling up, and nothing is deleted: a corrected fact stays, linked to
   what replaced it.
+- **Every memory says where it came from.** Each fact records who said it (you, Claude or both), how
+  settled it is (decided, planned, open, a lesson...), its date, and the model that wrote it, so an old
+  suggestion isn't later read as a decision.
 - **Every change can be undone.** What memory changes on its own (facts saved, duplicates merged, stale
   facts sorted) is applied at once, logged, and can be taken back.
+- **Measured before it's changed.** A change to how memory behaves is replayed on real sessions first, and
+  the numbers decide. Two examples: a correction used to drop details it didn't mean to touch in 27 of 40
+  cases; after the replayed fix, 6 ([docs/sorting.md](docs/sorting.md)). When memory came up empty, the
+  session's own words held at least part of the answer in about a third of such misses, so recall now
+  adds a few dated passages from them ([docs/service.md](docs/service.md)).
+- **Safe to leave on.** The hooks never break a session: if the service is down they give up quietly and
+  catch up later, and a session's copy is checked line by line so nothing is sent twice or skipped.
 - **Local, on your own sign-in.** The stores, the transcripts and the search vectors stay on your machine.
   What leaves it goes to the model you already use with Claude Code, through your own sign-in.
 - **Built for one person across all their projects:** you, your preferences, decisions that cross
@@ -122,18 +136,26 @@ Day to day: [docs/daily-use.md](docs/daily-use.md).
  every change made without you: applied at once, logged, undoable
 ```
 
-The design and its reasons: [docs/design.md](docs/design.md). Every doc: [docs/README.md](docs/README.md).
+The design and its reasons: [docs/design.md](docs/design.md); how it compares with MemoryBank, Letta,
+Zep, Hindsight, claude-mem and others: its [related work](docs/design.md#7-related-work). Every doc:
+[docs/README.md](docs/README.md).
 
 ## Status
 
-A working system, used every day by one person, at version 0.1.0. Know before you install:
+Version 0.1.0, in daily use on real work: every session captured, the worker and night run unattended,
+tests in CI, and every behaviour change replayed on real sessions before it lands. What it hasn't had yet
+is other people. Know before you install:
 
+- **Tuned on one person's sessions.** The cut-offs are settings, with those numbers as defaults
+  ([docs/settings.md](docs/settings.md)). How well it suits other ways of working is untested.
+- **What it keeps.** A session's copy keeps Claude's thinking, tool inputs and tool output (long output
+  cut). Secrets in known formats (API keys, tokens, passwords in URLs) are redacted before the copy leaves
+  the client, but a secret in an unknown format isn't. Summaries are written by Claude through your
+  sign-in ([docs/service.md](docs/service.md)).
 - **Claude Code only.** The service side is general by design; the client side is a Claude Code plugin.
   What another client would need: [docs/clients.md](docs/clients.md).
 - **Linux only in practice.** Installed on two machines of one distribution; the tests also run on Ubuntu
   in CI. Windows is untested.
-- **Tuned on one person's sessions.** The cut-offs are settings, with those numbers as defaults
-  ([docs/settings.md](docs/settings.md)).
 
 ## Contributing
 
