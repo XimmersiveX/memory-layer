@@ -78,8 +78,9 @@ around each left out. Nobody had to save anything: a session is captured as it g
   adds a few dated passages from them ([docs/service.md](docs/service.md)).
 - **Safe to leave on.** The hooks never break a session: if the service is down they give up quietly and
   catch up later, and a session's copy is checked line by line so nothing is sent twice or skipped.
-- **Local, on your own sign-in.** The stores, the transcripts and the search vectors stay on your machine.
-  What leaves it goes to the model you already use with Claude Code, through your own sign-in.
+- **Nothing goes anywhere it hasn't already gone.** The stores, the transcripts and the search vectors
+  stay on your machine. Its model calls send Claude only what your sessions already sent it, on your own
+  sign-in: no other service, no API key.
 - **Built for one person across all their projects:** you, your preferences, decisions that cross
   projects, and the conversations themselves. What a project's repo already says stays in the repo.
 
@@ -148,10 +149,11 @@ is other people. Know before you install:
 
 - **Tuned on one person's sessions.** The cut-offs are settings, with those numbers as defaults
   ([docs/settings.md](docs/settings.md)). How well it suits other ways of working is untested.
-- **What it keeps.** A session's copy keeps Claude's thinking, tool inputs and tool output (long output
-  cut). Secrets in known formats (API keys, tokens, passwords in URLs) are redacted before the copy leaves
-  the client, but a secret in an unknown format isn't. Summaries are written by Claude through your
-  sign-in ([docs/service.md](docs/service.md)).
+- **What it keeps.** What's new is a local copy: each session's text, Claude's thinking, tool inputs and
+  tool output (long output cut), kept after you delete the session in Claude Code, and shown to sessions
+  in your other projects when it matches. Secrets in known formats (API keys, tokens, passwords in URLs)
+  are redacted before the copy is made; a secret in an unknown format isn't
+  ([docs/service.md](docs/service.md)).
 - **Claude Code only.** The service side is general by design; the client side is a Claude Code plugin.
   What another client would need: [docs/clients.md](docs/clients.md).
 - **Linux only in practice.** Installed on two machines of one distribution; the tests also run on Ubuntu
