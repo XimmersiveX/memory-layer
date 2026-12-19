@@ -219,7 +219,9 @@ check("...logged as the start-here part", log[-1]["part"] == "start-here" and lo
 check("...nothing for a folder without one", wake_hook.start_here({"cwd": "/home/x/dev/yard"}) == ""
       and wake_hook.start_here({}) == "")
 con = memory.connect()
-notes.create(con, "big/start-here.md", "# Big\n\n" + "a line of the note\n" * WAKE_MAX_CHARS, reason="test")
+note_line = "a line of the note\n"  # just over the cap: every character is embedded, and CI embeds on a CPU
+notes.create(con, "big/start-here.md", "# Big\n\n" + note_line * (WAKE_MAX_CHARS // len(note_line) + 50),
+             reason="test")
 con.close()
 text = json.loads(wake_hook.start_here({"cwd": "/srv/big"}))["hookSpecificOutput"]["additionalContext"]
 check("...a long one cut at a line, under the cap", len(text) <= WAKE_MAX_CHARS
