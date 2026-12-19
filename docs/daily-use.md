@@ -120,14 +120,13 @@ The kind of fact sets the starting pace:
 | Kind of fact | Starting half-life |
 |---|---|
 | Lessons and corrections (fade slowest) | 90 days |
-| Decisions and plain facts | 15 days |
-| Plans and done news | 5 days |
+| Everything else: decisions, plain facts, plans, done news | 30 days |
 
 - What keeps coming up stays strong.
 - Once it stops coming up, even the most-used memory goes quiet in about 7 months. Meaningful ones take a
   few years.
 - If something should last no matter what, say "remember this as meaningful".
-- A project's plans live in the project's own docs, so a plan fading fast in memory loses nothing.
+- A plan that changes is replaced, and the old one goes quiet at once.
 
 More: [design.md](design.md) §3.
 

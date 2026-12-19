@@ -136,8 +136,8 @@ def _wrap_span(session_id: str) -> str | None:
 def _for_user_doc(fn):
     """The tool's description with the user's name and the fade times filled in (config.for_user,
     KIND_HALF_LIFE): a tuned half-life shows up in the description without an edit here."""
-    fades = {"{lesson_days}": KIND_HALF_LIFE["lesson"], "{decided_days}": KIND_HALF_LIFE["decided"],
-             "{planned_days}": KIND_HALF_LIFE["planned"], "{meaningful_days}": MEANINGFUL_HALF_LIFE}
+    fades = {"{lesson_days}": KIND_HALF_LIFE["lesson"], "{other_days}": KIND_HALF_LIFE["decided"],
+             "{meaningful_days}": MEANINGFUL_HALF_LIFE}
     doc = for_user(fn.__doc__)
     for key, days in fades.items():
         doc = doc.replace(key, f"{days:g}")
@@ -156,7 +156,7 @@ async def remember(text: str, who: str = "", status: str = "", tier: str = "", r
     Optional: who ('user' / 'claude' / 'both'), status ('decided', 'done', 'suggested',
     'planned', 'to_check', 'open', 'stated', or 'lesson' for a lesson learned from a mistake).
     The status sets how fast the fact fades: lessons and corrections slowest ({lesson_days}-day half-life),
-    decisions and stated facts {decided_days} days, plans and open or done items {planned_days}. Use keeps any fact strong.
+    every other status {other_days} days. Use keeps any fact strong.
     tier ('detail', 'normal', 'key') overrides that; usually leave it empty.
     replaces: the id (from recall) of a fact this one corrects or updates. That fact
     goes cold and stays linked to the new one, logged so `review` can undo it. Use when the user

@@ -482,8 +482,7 @@ def starting_half_life(*, tier="", status=None, correction=False) -> tuple[str, 
     """(tier label, starting half-life in days) for a new fact.
 
     An explicit tier ('detail' / 'normal' / 'key') wins. Otherwise the kind of fact decides
-    (KIND_HALF_LIFE): a correction or a lesson 90 days, a decision
-    or a stated fact 15, a plan or something still open 5, done news 5 (KIND_HALF_LIFE). A fact
+    (KIND_HALF_LIFE): a correction or a lesson 90 days, every other status 30. A fact
     with no status falls back to 'normal'. The tier label is kept for display only.
     """
     if tier in HALF_LIFE:

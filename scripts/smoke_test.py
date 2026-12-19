@@ -163,10 +163,10 @@ def main() -> int:
         return memory.get(con, fid)["half_life"]
     results.append(check("a lesson starts at 90 days", hl("Check the camera math order before adding a ceiling.",
                                                           who="claude", status="lesson") == 90))
-    results.append(check("a decision starts at 15 days", hl("Jack chose oak for the porch steps.", who="user", status="decided") == 15))
-    results.append(check("a stated fact starts at 15 days", hl("Jack's truck is a 2004 Silverado.", who="user", status="stated") == 15))
-    results.append(check("a plan starts at 5 days", hl("Jack plans to reseal the driveway in spring.", who="user", status="planned") == 5))
-    results.append(check("done news starts at 5 days", hl("The porch light was replaced on Tuesday.", who="user", status="done") == 5))
+    results.append(check("a decision starts at 30 days", hl("Jack chose oak for the porch steps.", who="user", status="decided") == 30))
+    results.append(check("a stated fact starts at 30 days", hl("Jack's truck is a 2004 Silverado.", who="user", status="stated") == 30))
+    results.append(check("a plan starts at 30 days", hl("Jack plans to reseal the driveway in spring.", who="user", status="planned") == 30))
+    results.append(check("done news starts at 30 days", hl("The porch light was replaced on Tuesday.", who="user", status="done") == 30))
     results.append(check("no status falls back to 30 days", hl("The shop door sticks in cold weather.") == 30))
     results.append(check("an explicit tier wins", hl("Jack's sister's birthday is in March.", who="user", status="stated", tier="key") == 90))
     results.append(check("meaningful still starts at 365", hl("Jack built this memory so he and Claude can know each other.",

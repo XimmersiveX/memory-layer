@@ -110,11 +110,14 @@ MEANINGFUL_HALF_LIFE_CAP = 730.0  # meaningful: starts at MEANINGFUL_HALF_LIFE, 
 # Starting half-life by kind of fact, used when a fact is saved without an explicit tier. Status
 # 'lesson' marks a lesson from a mistake; 'correction' means saved with `replaces`. Lessons last long:
 # a lesson is used each time it prevents a mistake, and that never shows up as a recall. Use still strengthens everything, up to HALF_LIFE_CAP.
+# Every other kind starts at 30 days. Plans and done news once started at 5, decisions at 15: on a replay of the
+# uses log those were the facts that came up most often, and most "done" facts are lasting records of how things
+# are set up. A plan that goes stale is mostly replaced within days, which makes it cold anyway (docs/design.md §3).
 KIND_HALF_LIFE = {
     "correction": 90.0, "lesson": 90.0,
-    "decided": 15.0, "stated": 15.0,
-    "planned": 5.0, "open": 5.0, "to_check": 5.0, "suggested": 5.0,
-    "done": 5.0,
+    "decided": 30.0, "stated": 30.0,
+    "planned": 30.0, "open": 30.0, "to_check": 30.0, "suggested": 30.0,
+    "done": 30.0,
 }
 
 # Open threads: an open thread nobody mentions fades from

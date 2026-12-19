@@ -367,8 +367,11 @@ By kind of fact, when no tier is given:
 | Kind of fact | Starting half-life |
 |---|---|
 | Lessons and corrections | 90 days |
-| Decided and stated | 15 days |
-| Planned, open, to_check, suggested and done | 5 days |
+| Decided, stated, planned, open, to_check, suggested and done | 30 days |
+
+Plans and done news once started at 5 days and decisions at 15. A replay of the uses log (six weeks) found
+those were the facts that came up again most often, and most "done" facts are lasting records of a setup,
+not news. A plan that goes stale is mostly replaced within days, and a replaced fact is cold at once.
 
 By tier:
 
