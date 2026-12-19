@@ -144,11 +144,9 @@ Zep, Hindsight, claude-mem and others: its [related work](docs/design.md#7-relat
 ## Status
 
 Version 0.1.0, in daily use on real work: every session captured, the worker and night run unattended,
-tests in CI, and every behaviour change replayed on real sessions before it lands. What it hasn't had yet
-is other people. Know before you install:
+tests in CI, and every behaviour change replayed on real sessions before it lands. It hasn't had other
+people yet: reports from other setups help most ([Contributing](#contributing)). Know before you install:
 
-- **Tuned on one person's sessions.** The cut-offs are settings, with those numbers as defaults
-  ([docs/settings.md](docs/settings.md)). How well it suits other ways of working is untested.
 - **What it keeps.** What's new is a local copy: each session's text, Claude's thinking, tool inputs and
   tool output (long output cut), kept after you delete the session in Claude Code, and shown to sessions
   in your other projects when it matches. Secrets in known formats (API keys, tokens, passwords in URLs)
@@ -158,6 +156,8 @@ is other people. Know before you install:
   What another client would need: [docs/clients.md](docs/clients.md).
 - **Linux only in practice.** Installed on two machines of one distribution; the tests also run on Ubuntu
   in CI. Windows is untested.
+- **Settings.** The push cut-offs and the stretch gap are settings, with defaults measured on real
+  sessions ([docs/settings.md](docs/settings.md)).
 
 ## Contributing
 
