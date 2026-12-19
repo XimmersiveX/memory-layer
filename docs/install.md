@@ -9,7 +9,7 @@ The short version is in the [README](../README.md#quick-start).
 | What | Detail |
 |---|---|
 | Linux | With systemd user units. Windows is untested. |
-| Python | 3.12 or newer with `venv` and `ensurepip` (tested on 3.12, 3.13 and 3.14). The packages are pinned in `requirements.lock.txt`. |
+| Python | 3.12 or newer with `venv` and `ensurepip` (tested on 3.12, 3.13 and 3.14). The packages are pinned in `requirements.lock.txt`, resolved from what the code imports (`requirements.in`, which says how to refresh it). |
 | [Ollama](https://ollama.com) | With the embedding model `qwen3-embedding:0.6b` ([daily-use.md](daily-use.md#ollama)). |
 | Claude Code | Signed in, with `claude` on the PATH. |
 | curl | For the installer. |

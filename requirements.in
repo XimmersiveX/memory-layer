@@ -1,0 +1,11 @@
+# What the code imports; requirements.lock.txt pins these and everything they need. To refresh the lock:
+#   uv pip compile requirements.in --python-version 3.12 --no-header --no-annotate -o requirements.lock.txt
+# then run scripts/run_tests.py against a venv built from it before installing.
+anyio
+httpx2
+mcp
+numpy
+ollama
+pydantic
+starlette
+uvicorn

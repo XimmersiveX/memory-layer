@@ -7,7 +7,7 @@ undoable. How it works: `docs/design.md` first.
 
 ## Run and test
 
-- Python 3.12 or newer, packages pinned (`requirements.lock.txt`), in `~/.local/share/memory-layer/venv`.
+- Python 3.12 or newer, packages pinned (`requirements.lock.txt`, resolved from `requirements.in`), in `~/.local/share/memory-layer/venv`.
   The system `python3` fails the store tests on imports; use the venv. Install: `scripts/install.sh`.
 - All tests: `scripts/run_tests.py` (`-v` for full output), after changing the server, store, parser,
   ingest, hooks, skills or the night run. Operating it (service, worker, night, Ollama): `docs/daily-use.md`.
