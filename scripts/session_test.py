@@ -7,7 +7,7 @@
   3. by_stretch: one moment per stretch; a wrap-up again in the same stretch replaces the first one's; a
      wrap-up covers everything since the last one and takes over those stretches' ingest moments.
   4. Ingest's loop: after a wrap-up, each closed stretch gets its own moment (NEXT) with the one before as
-     context, a small tail none (TAIL); a session still going has its closed stretches done, the last later.
+     context, a small tail too (rule 4); a session still going has its closed stretches done, the last later.
   5. The SessionEnd mark ends the wait; a transcript that grew after it is open again.
   6. One ingest at a time: a second one is skipped (the worker) or waits (the night).
 Uses a throwaway data folder (data/session-test). Needs Ollama (embeddings); no Claude calls.
@@ -110,7 +110,7 @@ check("get_moment at / before: that stretch's, the latest earlier one",
       and memory.get_moment(con, "s-st", before="2026-12-01T10:00")["id"] == s1)
 
 # 4. Ingest's loop, with a stand-in for Claude: after a wrap-up, each closed stretch gets its own moment (NEXT,
-#    with the moment before it as context), a small tail none (TAIL); nothing is read twice.
+#    with the moment before it as context), a small tail too; nothing is read twice.
 arch = data_root.transcripts(TEST_DATA)  # the service's copies, one file per session id
 arch.mkdir(parents=True)
 (arch / "s-b.jsonl").write_text("{}\n", encoding="utf-8")
@@ -128,7 +128,6 @@ def fake_summarize(s, backend=None, *, model=None, style=None, facts=False, earl
 
 
 ingest.summarize = fake_summarize
-ingest.MIN_STRETCH_CHARS = 300  # the small tail ("thanks", 31 chars) stays under it, the stretches (318+) don't
 wrap = memory.upsert_moment(con, "s-b", title="Porch", summary="Jack dimmed the porch light.", origin="wrap_up",
                             started=turns[0].timestamp, ended=turns[1].timestamp, by_stretch=True)
 out = io.StringIO()
@@ -138,18 +137,23 @@ text = out.getvalue()
 live = con.execute("SELECT id, title FROM memories WHERE kind='moment' AND session_id='s-b' AND superseded_by IS NULL "
                    "ORDER BY json_extract(details, '$.started')").fetchall()
 check("NEXT: each stretch after the wrap-up read on its own, with the moment before it",
-      asked == [("Now add a ti", "Porch", True), ("Back again: ", "Porch from 08:05", True)], str(asked))
+      asked == [("Now add a ti", "Porch", True), ("Back again: ", "Porch from 08:05", True),
+                ("thanks", "Porch from 10:40", True)], str(asked))
 check("...the wrap-up's moment kept as it was, one moment per stretch",
-      [r["title"] for r in live] == ["Porch", "Porch from 08:05", "Porch from 10:40"] and live[0]["id"] == wrap
+      [r["title"] for r in live] == ["Porch", "Porch from 08:05", "Porch from 10:40", "Porch from 11:50"]
+      and live[0]["id"] == wrap
       and "NEXT s-b" in text, text)
-check("...the small tail makes none", "TAIL s-b porch (turns 9-10" in text, text)
+check("...the small tail gets its own moment too (\"push it\" is often where work was finished)",
+      "NEXT s-b porch (turns 9-10" in text and len(asked) == 3, text)
+check("...starting weakest, as a one- or two-turn stretch does",
+      memory.get(con, live[-1]["id"])["tier"] == "detail", memory.get(con, live[-1]["id"])["tier"])
 check("...each stretch's facts saved", "facts: 1 saved" in text, text)
 from memory_layer import worker  # noqa: E402
 kept = "\n".join(worker.shown(text))
-check("the day worker keeps NEXT and TAIL for the journal (dropped until 2026-12-06)",
-      "NEXT s-b" in kept and "TAIL s-b" in kept and "saved (undoable" in kept, kept)
+check("the day worker keeps NEXT for the journal (dropped until 2026-12-06)",
+      "NEXT s-b" in kept and "saved (undoable" in kept, kept)
 ingest.main(["--thinker", "claude"])
-check("nothing new: not read again", len(asked) == 2)
+check("nothing new: not read again", len(asked) == 3)
 
 # A session still going: its closed stretches are done now, the last waits, and is done once it closes (the
 # bookmark leaves the file to be read again even if it doesn't change).

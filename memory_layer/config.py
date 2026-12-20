@@ -176,7 +176,6 @@ SHORT_SESSION_TIER = "detail"  # ...start at 15 days. Nothing is skipped: use li
 STRETCH_GAP_MINUTES = settings.get("capture.stretch_gap")
 INGEST_MAX_TRIES = 3   # tries, a day apart, a session may fail (summary, saving its facts, reading it) before ingest gives up on it
 INGEST_RETRY_HOURS = 20  # after a failure a session waits this long, so the worker's 10-minute runs count as one try a day
-MIN_STRETCH_CHARS = 4000  # a later stretch with less new dialogue than this makes no moment of its own
 
 # ---------- the night run and the finder (memory_layer/night.py, finder.py) ----------
 NIGHT_LOCK_STALE_HOURS = 12  # a lock this old is a crash's; a catch-up night can run for hours, the timer once a day

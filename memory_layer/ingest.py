@@ -11,8 +11,8 @@ after the bookmark in the `sessions` table) is cut into stretches, and each clos
      memory (told whether the project keeps its own notes); they are checked and saved at once, one change per
      stretch, logged and undoable (memory_layer/stretch_facts.py, docs/changes.md). If saving them fails, the
      stretch isn't marked read and counts as a failure, tried again a day later (below).
-A later stretch with less than MIN_STRETCH_CHARS characters of dialogue ("thanks", "one more thing") makes no
-moment of its own (TAIL): the transcript keeps it. The session's last stretch waits while the copy changed in
+Every stretch gets its moment, however short: a short later one ("push it", "deploy") is often where open work
+was finished (docs/stretches.md, rule 4). The session's last stretch waits while the copy changed in
 the last STRETCH_GAP_MINUTES (WAIT), unless the copy ends with a SessionEnd; earlier closed stretches of a
 session still going are done meanwhile.
 
@@ -50,7 +50,7 @@ from pathlib import Path
 from memory_layer import data_root, memory, notes, open_edits, thinker, turns
 from memory_layer.config import (CLAUDE_MODEL, DATA_DIR, INGEST_MAX_TRIES, INGEST_RETRY_HOURS, INGEST_TIER, LLM_MODEL,
                                   SHORT_SESSION_TIER, SHORT_SESSION_TURNS, STRETCH_GAP_MINUTES, THINKER)
-from memory_layer.config import INGEST_LOCK_STALE_HOURS, MIN_STRETCH_CHARS
+from memory_layer.config import INGEST_LOCK_STALE_HOURS
 from memory_layer.summarize import summarize
 from memory_layer.thinker import ThinkerError
 from memory_layer.transcript import Session, load, stretch_starts, to_text
@@ -317,12 +317,6 @@ def _main(argv=None) -> int:
             # The session's moment from before this stretch (one of this stretch itself is one whose facts
             # failed: it is done again, in place).
             earlier = memory.get_moment(con, sid, before=part.started)
-            if earlier is not None and len(ptext) < MIN_STRETCH_CHARS and not args.force:
-                print(f"TAIL {label}: no moment of its own")  # "thanks", "one more thing": the transcript keeps it
-                if not args.dry_run:
-                    mark(con, sid, read_through(sess, b))
-                skipped += 1
-                continue
             verb = "NEXT" if earlier is not None else "NEW "
             if args.dry_run:
                 print(f"{verb} {label}")

@@ -350,7 +350,6 @@ It prints one line per stretch:
 |---|---|
 | `NEW` | A session's first moment. |
 | `NEXT` | A later stretch. |
-| `TAIL` | A later stretch too small for a moment of its own. |
 | `WAIT` | The session changed within the stretch gap. Run from inside a session, that session always shows it. |
 | `FAIL` | The session failed on its own (see "When a step fails"). |
 | `GAVE UP` | The session was given up after 3 failed tries (see "When a step fails"). |

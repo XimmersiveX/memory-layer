@@ -31,12 +31,13 @@ Setting: `capture.stretch_gap`. More: [settings.md](settings.md). Code: `config.
 - One moment rewritten as a session grows would blur it and turn what was true at the time into something
   false.
 
-### 4. A small later stretch makes no moment of its own
+### 4. Every stretch gets a moment, however short
 
-- This applies with under 4,000 characters of dialogue (`MIN_STRETCH_CHARS`), and a moment already there
-  for an earlier part of the session.
-- The stretch is marked read and left to the transcript. `passages` finds its words.
-- A session's first stretch always gets a moment, however short.
+- A short later stretch is often where open work was finished: "push it", "deploy", "undo that". Its moment
+  is what updates the start-here Open list and the next session's hand-over.
+- Under a 4,000-character cut, 9 such stretches in two weeks made no moment; 5 of them changed a status, and
+  3 of those reached no note or hand-over (the other 2 only because the session saved them by hand).
+- A stretch of one or two turns starts at the weakest tier (`detail`), so a "thanks" fades fast.
 
 ### 5. Ingest never reads a wrapped-up part again
 
@@ -166,7 +167,6 @@ One line per stretch:
 |---|---|
 | `NEW` | a session's first moment |
 | `NEXT` | a later stretch's moment |
-| `TAIL` | a small later stretch, marked read, no moment |
 | `WAIT` | the last stretch is still going |
 | `FAIL`, `GAVE UP` | this session failed (tried again in 20 hours); given up after 3 tries |
 | `STOP` | the model or Ollama can't be reached; nothing more this run |
@@ -248,5 +248,5 @@ latest moment:
 | The store | `memory_layer/memory.py`: `upsert_moment`, `get_moment`, `cover_stretches`, `STRETCH_START` |
 | The wrap-up | `memory_layer/server.py`: `_wrap_span`, `wrap_up` |
 
-Tests: `scripts/session_test.py` (several stretches, a small tail, a wrap-up mid-session),
+Tests: `scripts/session_test.py` (several stretches, a small tail with its own moment, a wrap-up mid-session),
 `transcript_test.py`, `stretch_facts_test.py`, `one_step_test.py`.
